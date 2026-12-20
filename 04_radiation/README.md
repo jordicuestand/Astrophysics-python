@@ -1,21 +1,12 @@
 # Radiation and Quantum Physics
 
-This folder contains scripts related to thermal radiation and some basic concepts of quantum physics applied to astrophysics, specifically those from Chapter 4, "From Newton's Gravity to the Birth of Stars."
+## Planned experiments
 
-These programs allow you to visualize fundamental laws that describe the emission of radiation by celestial bodies.
+Both scripts are planned. This folder does not yet contain runnable examples.
 
-## Included Scripts
+- `blackbody_spectrum.py` will plot the radiation spectrum of a blackbody at different temperatures using Planck's law.
+- `wien_law.py` will show how the wavelength of peak emission changes with temperature according to Wien's displacement law.
 
-- **blackbody_spectrum.py** Calculation and representation of the radiation spectrum of a blackbody using Planck's law.
+## Connection to the book
 
-- **wien_law.py** Relationship between the temperature of a blackbody and the wavelength at which emission is maximum (Wien's displacement law).
-
-## Connection to the Book
-
-These scripts accompany the sections of the book dedicated to:
-
-- thermal radiation
-- stellar spectra
-- effective temperature of stars
-
-The programs are intended as educational tools to reproduce and visualize the results described in the text.
+See section A9.2, *Radiación térmica*, in the technical appendix. Figure 109 compares blackbody spectra at 3,000, 4,000 and 5,000 K. Chapters 2 and 4 provide context on stellar spectra and surface temperatures.

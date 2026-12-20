@@ -27,7 +27,8 @@ The script shows:
 The present Universe corresponds to a = 1.
 """
 
-import os
+from pathlib import Path
+
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -46,8 +47,7 @@ a_min = 1.0e-6               # Earliest scale factor shown
 a_max = 10.0               # Also show part of the future
 n_points = 2000
 
-save_figure = True
-output_filename = "images/lcdm_expansion_example.png"
+save_figure = False
 
 
 # ============================================================
@@ -373,10 +373,9 @@ plt.tight_layout()
 # ============================================================
 
 if save_figure:
-    output_directory = os.path.dirname(output_filename)
-
-    if output_directory:
-        os.makedirs(output_directory, exist_ok=True)
+    output_directory = Path(__file__).resolve().parent / "output"
+    output_directory.mkdir(exist_ok=True)
+    output_filename = output_directory / "lcdm_expansion.png"
 
     plt.savefig(
         output_filename,

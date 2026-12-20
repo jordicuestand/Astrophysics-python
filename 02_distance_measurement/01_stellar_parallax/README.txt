@@ -1,84 +1,19 @@
-Plantilla README.md
+Stellar parallax (Chapter 2, section 2.3.1)
 
-README.md
-# Two-body problem (Newtonian gravity)
+This script shows how a nearby star appears to move against the background
+as Earth orbits the Sun. It requires Python 3, NumPy and Matplotlib.
 
-This Python script simulates the motion of a spacecraft in the gravitational field of Earth using Newton's law of gravitation and numerical integration.
+From the Astrophysics-python repository root, run
 
-It accompanies the book:
+    python 02_distance_measurement/01_stellar_parallax/stellar_parallax.py
 
-**Astrofísica – La física del origen, evolución y destino del Universo**
-*(Astrophysics – The physics of the origin, evolution, and fate of the Universe)*
+The default settings in stellar_parallax.py are
 
----
+    distance_pc = 10.0    # Distance in parsecs
+    beta_deg = 45.0       # Ecliptic latitude in degrees
+    n_points = 500        # Samples along Earth's orbit
 
-# 1. What this script does
+At 10 parsecs, the theoretical parallax is 0.1 arcseconds. The program
+prints the result and displays the apparent path of the star.
 
-
----
-
-# 2. Requirements
-
-You need Python 3 and the following packages:
-
-numpy
-scipy
-matplotlib
-
-Install them with:
-
-pip install numpy scipy matplotlib
-
----
-
-# 3. How to run the script
-
-Simply run:
-
-```python two_body.py```
-
-A window will appear showing the computed trajectory.
-
----
-
-# 4. Parameters you can modify
-
-The most important parameters appear near the beginning of the script.
-
-
-	---
-
-	### Initial altitude
-
-
----
-
-# 5. Understanding the code
-
-
----
-
-# 6. The physical model
-
-
----
-
-# 7. Experiments you can try
-
-Try modifying
-
----
-
-# 9. Example results
-
-
-## Custom trajectory
-
-![Custom trajectory](images/01_Custom_Earth_rocket.png)
-
----
-
-# 10. Relation to the book
-
-This script corresponds to the chapter **Gravedad Newtoniana y Órbitas ** in the book **Astrofísica – La física del origen, evolución y destino del Universo**
-The goal is to provide a minimal numerical laboratory to explore classical orbital mechanics.
+See images/02_stellar_parallax.png in this folder for an example.

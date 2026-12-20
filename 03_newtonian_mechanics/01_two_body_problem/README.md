@@ -1,178 +1,172 @@
-README.md
 # Two-body problem (Newtonian gravity)
 
-This Python script simulates the motion of a spacecraft in the gravitational field of Earth using Newton's law of gravitation and numerical integration.
+How fast must a spacecraft travel to stay in orbit? Start with a spacecraft
+moving parallel to Earth's surface. Change its speed and see whether it
+hits Earth, remains in orbit or escapes.
 
-It accompanies the book:
+This experiment accompanies Chapter 3, *Gravedad Newtoniana y Órbitas*, of
+*Astrofísica – La física del origen, evolución y destino del Universo*.
+The example at 400 km uses the same altitude as the satellite on page 99.
 
-**Astrofísica – La física del origen, evolución y destino del Universo**
-*(Astrophysics – The physics of the origin, evolution, and fate of the Universe)*
+## Run the experiment
 
----
+Use Python 3 with NumPy, SciPy and Matplotlib. If needed, install the packages
+in your Python environment with
 
-# 1. What this script does
+```text
+python -m pip install numpy scipy matplotlib
+```
 
-The program numerically integrates the equations of motion of a body moving under the gravitational attraction of Earth.
+From the repository root (`Astrophysics-python/`), run
 
-It illustrates several fundamental orbital regimes:
+```text
+python 03_newtonian_mechanics/01_two_body_problem/two_body_problem.py
+```
 
-- circular orbit
-- elliptical orbit
-- escape trajectory
+If you are already in `03_newtonian_mechanics/01_two_body_problem/`, run
 
-The motion is computed using `scipy.integrate.solve_ivp`.
+```text
+python two_body_problem.py
+```
 
----
+The program prints the initial conditions, orbital properties and minimum
+and maximum distances from Earth's centre during the calculation. It opens
+a plot with distances in kilometres. Use the plot window's save button to
+keep a copy.
 
-# 2. Requirements
+## First run
 
-You need Python 3 and the following packages:
+These are the **default values** near the top of `two_body_problem.py`.
 
-numpy
-scipy
-matplotlib
+```python
+orbit_type = "custom"
+h = 100e3
+custom_speed_factor = 0.9
+```
 
-Install them with:
+The altitude `h` is in metres and must be positive. The spacecraft starts at
+100 km with 90% of the circular speed at that altitude. Its path curves
+towards Earth and reaches the surface after about **333.54 s**. The orange
+dot marks the start and the red cross marks the impact. The distance from
+Earth's centre at that instant is 6,371 km.
 
-pip install numpy scipy matplotlib
+![Custom trajectory from 100 km to the surface](images/01_Custom_Earth_rocket.png)
 
----
+The program also prints `bound`. A bound trajectory can still intersect
+Earth. The surface cuts this ellipse short before the spacecraft can
+complete a revolution.
 
-# 3. How to run the script
+## Reproduce the other three figures
 
-Simply run:
+Change `orbit_type` and set `h = 400e3` for each example below. Run the
+script again after each change. Only `"custom"` uses `custom_speed_factor`.
 
-```python two_body.py```
+| `orbit_type` | Initial speed | Eccentricity | What to look for |
+| --- | --- | ---: | --- |
+| `"circular"` | Circular speed | 0 | Constant radius of 6,771 km |
+| `"elliptical"` | 1.2 × circular speed | 0.44 | Earth at one focus of the ellipse |
+| `"escape"` | 1.05 × escape speed | 1.205 | An open, hyperbolic path |
 
-A window will appear showing the computed trajectory.
+### Circular orbit
 
----
+At 400 km the circular speed is **7.673 km/s** and the escape speed is
+**10.851 km/s**. Compare these with the rounded values of 7.67 and
+10.9 km/s in the book. The spacecraft follows the same circle three times.
 
-# 4. Parameters you can modify
+![Circular orbit at 400 km](images/01_Circular_Earth_rocket.png)
 
-The most important parameters appear near the beginning of the script.
+### Elliptical orbit
 
-	### Orbit type
-	orbit_type = "elliptical"
+The initial speed is higher than the circular speed. The starting point
+is now the closest point to Earth. The spacecraft slows down as it moves
+outward and speeds up as it returns.
 
-	Possible values:
-	"circular"
-	"elliptical"
-	"escape"
-	"custom"
+![Elliptical orbit starting at 400 km](images/01_Elliptic_Earth_rocket.png)
 
-	---
+### Escape trajectory
 
-	### Initial altitude
-	h = 400e3
-	Altitude above Earth's surface (meters).
+The spacecraft starts 5% above the escape speed. The plotted curve ends
+when the integration interval ends. The spacecraft continues moving away.
 
-	Example: h = 1 starts exactly at one meter above Earth's surface. Note: h = 0 is not allowed.
+![Escape trajectory starting at 400 km](images/01_Escape_Earth_rocket.png)
 
-	---
+## Physics behind the calculation
 
-	### Custom velocity
-	Used only if orbit_type = "custom", then custom_speed_factor = 0.9
-	The velocity is defined as v = custom_speed_factor * v_circular
-	Examples:
-	| factor | result |
-	|------|------|
-	| 0.7 | impact trajectory |
-	| 1.0 | circular orbit |
-	| 1.2 | elliptical orbit |
-	| 1.5 | escape trajectory |
+Earth is a fixed sphere of radius 6,371 km. The spacecraft has negligible
+mass compared with Earth. The motion is planar and gravity is the only
+force. We ignore atmospheric drag, thrust and the attraction of other bodies.
+Even a circular orbit just one metre above the surface is possible in this
+ideal model.
 
----
+Let μ = GM = 3.986004418 × 10¹⁴ m³/s² and let r be the distance from
+Earth's centre. The starting radius is Earth's radius plus `h`. The two
+reference speeds at that radius are
 
-# 5. Understanding the code
+- circular speed, v_c = √(μ/r)
+- escape speed, v_esc = √(2μ/r)
 
-The spacecraft state vector is defined as [x, y, vx, vy] where
-- `x,y` = position
-- `vx,vy` = velocity
+The state vector is `[x, y, vx, vy]` in metres and metres per second.
+Newton's law gives the following rates of change.
 
-The system of differential equations is
-	dx/dt = vx
-	dy/dt = vy
+```text
+dx/dt  = vx             dy/dt  = vy
+dvx/dt = −μx/r³         dvy/dt = −μy/r³
+```
 
-whre dv/dt = gravitational acceleration. The gravitational acceleration is implemented as
-	a = -mu * r / |r|^3
-The equations are integrated using solve_ivp() which is a general-purpose numerical ODE solver.
+### Two quantities that stay constant
 
----
+**Specific mechanical energy** is the sum of kinetic and potential energy
+per unit mass, ε = v²/2 − μ/r, in J/kg. As the spacecraft climbs, kinetic
+energy decreases and potential energy increases by the same amount.
+The sign of ε tells us whether escape is possible.
 
-# 6. The physical model
+| Specific energy | Path under gravity alone |
+| --- | --- |
+| ε < 0 | Bound ellipse, including a circle |
+| ε = 0 | Parabola at the escape threshold |
+| ε > 0 | Hyperbola |
 
-The script implements a simplified version of the **two-body problem**.
+**Specific angular momentum** in this plane is x·vy − y·vx, in m²/s.
+Gravity points towards Earth's centre, so it exerts no torque about that
+centre. Angular momentum stays constant. This is why the line from Earth
+to the spacecraft sweeps out equal areas in equal times.
 
-Assumptions:
-- Earth is fixed at the origin
-- the spacecraft mass is negligible
-- gravity follows classic Newton's inverse-square law
-- no atmosphere
-- no thrust
-- motion is planar
+To check both quantities, compare the initial and final values using the
+arrays in section 9 of the script. For example, the following expressions
+give the values at every sample, including the point of impact if there is one.
 
-The gravitational parameter used is mu = GM where
-- `G` = gravitational constant
-- `M` = mass of Earth
+```python
+energy = 0.5 * v_m**2 - mu / r_m
+angular_momentum = x_m * vy_m - y_m * vx_m
+```
 
-For Earth: mu = 3.986004418 × 10^14 m³/s²
-The spacecraft mass does not appear in the equations because it cancels out when combining
-	F = G M m / r²
-	F = m a
+Small differences arise from numerical integration. Try the elliptical
+example, where speed and distance both change considerably.
 
----
+### How the program follows the trajectory
 
-# 7. Orbital regimes
+Because the initial velocity is tangential, the eccentricity simplifies
+to `abs((speed / v_circular)**2 - 1)`. This gives zero directly in the
+circular case.
 
-The type of orbit depends on the specific mechanical energy ε = v²/2 − μ/r as follows:
+SciPy's `solve_ivp` chooses its own time steps. The 3,000 requested output
+times control the sampling of the curve. The usual interval is three
+circular periods at the initial radius, or 1.5 for the escape example.
 
-| Energy | Orbit type |
-|------|------|
-| ε < 0 | elliptical |
-| ε = 0 | parabolic |
-| ε > 0 | hyperbolic |
+For a slower-than-circular start the spacecraft begins at the farthest
+point of its ellipse. If the closest point would lie inside Earth, the
+program searches for contact only up to that point, half an orbital period
+later. This helps detect shallow crossings. The solver stops at the first
+inward crossing of the surface. The program includes that point even if it
+falls between two output times. An exactly tangent path may touch the
+surface without crossing it.
 
----
+## Try changing one parameter at a time
 
-# 8. Experiments you can try
-
-Try modifying the speed factor:
-
-	custom_speed_factor = 0.7
-	custom_speed_factor = 1.0
-	custom_speed_factor = 1.3
-	custom_speed_factor = 1.6
-
-Observe how the trajectory changes. You can also try different altitudes, for example:
-
-	h = 100e3
-	h = 1000e3
-	h = 10000e3
-
----
-
-# 9. Example results
-
-## Circular orbit
-
-![Circular orbit](images/01_Circular_Earth_rocket.png)
-
-## Elliptical orbit
-
-![Elliptical orbit](images/01_Elliptic_Earth_rocket.png)
-
-## Escape trajectory
-
-![Escape trajectory](images/01_Escape_Earth_rocket.png)
-
-## Custom trajectory
-
-![Custom trajectory](images/01_Custom_Earth_rocket.png)
-
----
-
-# 10. Relation to the book
-
-This script corresponds to the chapter **Gravedad Newtoniana y Órbitas ** in the book **Astrofísica – La física del origen, evolución y destino del Universo**
-The goal is to provide a minimal numerical laboratory to explore classical orbital mechanics.
+1. Set `orbit_type = "custom"` and `h = 400e3`. Try speed factors of
+   0.7, 1.0, 1.3 and 1.6. Predict the sign of the energy before each run.
+2. Keep the factor at 1.0 and try `h = 100e3`, `1000e3` and `10000e3`.
+   How does the circular speed change? Compare the minimum and maximum
+   distances in each run.
+3. Return to the defaults. Why does the spacecraft hit Earth even though
+   its specific energy is negative?

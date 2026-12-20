@@ -108,18 +108,27 @@ The script requires Python 3, NumPy and Matplotlib.
 
 Install the required packages with:
 
-```bash
-pip install numpy matplotlib
+```text
+python -m pip install numpy matplotlib
 ```
 
-Run the program with:
+From the repository root (`Astrophysics-python/`), run
 
-```bash
+```text
+python 03_cosmology/02_lcdm_expansion/lcdm_expansion.py
+```
+
+If you are already in `03_cosmology/02_lcdm_expansion/`, run
+
+```text
 python lcdm_expansion.py
 ```
 
-The generated figure is displayed and, by default, saved in the
-`images` directory.
+By default, the script displays the figure without saving it.
+To save a copy, set `save_figure = True` near the top of `lcdm_expansion.py`
+and run the script again. Both commands write to `output/lcdm_expansion.png`
+inside the experiment folder. Each new save replaces this file and leaves
+the [reference figure](images/lcdm_expansion_example.png) unchanged.
 
 ---
 
@@ -221,7 +230,7 @@ cosmic history.
 
 ## 8. Parameters you can modify
 
-The main parameters are located near the beginning of the script:
+The script starts with these default values:
 
 ```python
 H0 = 70.0
@@ -230,8 +239,8 @@ Omega_r = 9.0e-5
 Omega_m = 0.30
 Omega_lambda = 0.70
 
-a_min = 1.0e-4
-a_max = 2.0
+a_min = 1.0e-6
+a_max = 10.0
 ```
 
 Changing the Omega parameters changes the cosmological model.
@@ -358,7 +367,7 @@ Then run the simulation and check your prediction.
 
 ### Experiment 6 — Look into the future
 
-Change:
+Use the default upper limit for the scale factor:
 
 ```python
 a_max = 10.0

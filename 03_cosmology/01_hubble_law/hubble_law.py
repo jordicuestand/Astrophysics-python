@@ -15,7 +15,8 @@ The goal is to illustrate how the global expansion of the Universe
 emerges from observational data despite local velocity deviations.
 """
 
-import os
+from pathlib import Path
+
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -34,8 +35,7 @@ peculiar_sigma = 250.0     # Typical peculiar velocity dispersion [km/s]
 
 random_seed = 42           # Makes the simulation reproducible
 
-save_figure = True
-output_filename = "images/hubble_law_example.png"
+save_figure = False
 
 
 # ============================================================
@@ -267,10 +267,9 @@ ax2.text(
 # ============================================================
 
 if save_figure:
-    output_directory = os.path.dirname(output_filename)
-
-    if output_directory:
-        os.makedirs(output_directory, exist_ok=True)
+    output_directory = Path(__file__).resolve().parent / "output"
+    output_directory.mkdir(exist_ok=True)
+    output_filename = output_directory / "hubble_law.png"
 
     plt.savefig(
         output_filename,
