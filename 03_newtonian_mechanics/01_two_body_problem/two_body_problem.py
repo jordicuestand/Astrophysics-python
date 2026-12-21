@@ -1,24 +1,16 @@
+"""Planar Newtonian motion of a spacecraft around a spherical Earth."""
 
-# ============================================================
-# two_body_problem.py
-# ============================================================
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.integrate import solve_ivp
 
-print("RUNNING:")
-
-
-# ============================================================
-# 1. Physical constants
-# ============================================================
 
 mu = 3.986004418e14   # GM, Earth's gravitational parameter (m^3/s^2)
 R_earth = 6371e3      # m, Earth radius
 
 
 # ============================================================
-# 2. User options
+# User options
 # ============================================================
 
 orbit_type = "custom"
@@ -35,78 +27,6 @@ custom_speed_factor = 0.9
 # The custom initial speed will be:
 # v0 = custom_speed_factor * v_circular
 
-
-# ============================================================
-# 3. Initial conditions
-# ============================================================
-
-if not np.isfinite(h) or h <= 0:
-    raise ValueError("Initial altitude h must be positive and finite (meters).")
-
-# Initial position: spacecraft located on the positive x-axis
-r0 = np.array([R_earth + h, 0.0])
-r0_norm = np.linalg.norm(r0)
-
-# Reference speeds at the initial radius
-v_circular = np.sqrt(mu / r0_norm)
-v_escape = np.sqrt(2 * mu / r0_norm)
-
-# Select initial tangential velocity
-if orbit_type == "circular":
-    speed = v_circular
-elif orbit_type == "elliptical":
-    speed = 1.2 * v_circular
-elif orbit_type == "escape":
-    speed = 1.05 * v_escape
-elif orbit_type == "custom":
-    speed = custom_speed_factor * v_circular
-else:
-    raise ValueError(
-        "Invalid orbit_type. Choose from: "
-        "'circular', 'elliptical', 'escape', 'custom'."
-    )
-
-v0 = np.array([0.0, speed])
-
-# Full initial state vector: [x, y, vx, vy]
-y0 = np.hstack([r0, v0])
-
-# Energy and angular momentum per unit mass (J/kg and m^2/s)
-specific_energy = 0.5 * np.dot(v0, v0) - mu / r0_norm
-specific_angular_momentum = r0[0] * v0[1] - r0[1] * v0[0]
-
-# The initial velocity is tangential. This form avoids taking the square
-# root of a tiny negative round-off error for a circular orbit.
-eccentricity = abs((speed / v_circular)**2 - 1.0)
-
-# ============================================================
-# 4. Informative output
-# ============================================================
-
-if np.isclose(specific_energy, 0.0, atol=1e-6):
-    orbit_nature = "parabolic"
-elif specific_energy < 0:
-    orbit_nature = "bound"
-else:
-    orbit_nature = "unbound"
-
-print("Selected orbit type:", orbit_type)
-print("Initial position vector r0 (m):", r0)
-print("Initial distance from Earth's center (km):", r0_norm / 1e3)
-print("Initial velocity vector v0 (m/s):", v0)
-print("Initial speed |v0| (km/s):", np.linalg.norm(v0) / 1e3)
-print("Circular speed at this altitude (km/s):", v_circular / 1e3)
-print("Escape speed at this altitude (km/s):", v_escape / 1e3)
-print("Specific mechanical energy (J/kg):", specific_energy)
-print("Expected orbit nature:", orbit_nature)
-print("Speed ratio v/v_circular:", speed / v_circular)
-print("Speed ratio v/v_escape:", speed / v_escape)
-print("Specific angular momentum (m^2/s):", specific_angular_momentum)
-print("Orbital eccentricity:", eccentricity)
-
-# ============================================================
-# 5. Equations of motion
-# ============================================================
 
 def two_body_equations(t, y):
     """
@@ -136,10 +56,6 @@ def two_body_equations(t, y):
     return np.hstack([v, a])
 
 
-# ============================================================
-# 6. Event: impact with Earth
-# ============================================================
-
 def hit_earth_event(t, y):
     """
     Event function that becomes zero when the spacecraft reaches
@@ -152,137 +68,190 @@ hit_earth_event.terminal = True
 hit_earth_event.direction = -1
 
 
-# ============================================================
-# 7. Integration interval
-# ============================================================
+def run_orbit(orbit_type, h, custom_speed_factor):
+    """Integrate and plot one launch. Return the solution and the plotted states."""
+    if not np.isfinite(h) or h <= 0:
+        raise ValueError("Initial altitude h must be positive and finite (meters).")
 
-# Characteristic orbital period for a circular orbit at the initial radius
-T_circular = 2 * np.pi * np.sqrt(r0_norm**3 / mu)
+    # Initial position: spacecraft located on the positive x-axis
+    r0 = np.array([R_earth + h, 0.0])
+    r0_norm = np.linalg.norm(r0)
 
-if orbit_type == "escape":
-    t_final = 1.5 * T_circular
-else:
-    t_final = 3.0 * T_circular
+    # Reference speeds at the initial radius
+    v_circular = np.sqrt(mu / r0_norm)
+    v_escape = np.sqrt(2 * mu / r0_norm)
 
-# Below circular speed we start at the farthest point of an ellipse.
-# If its closest point is inside Earth, integrate only up to that point.
-# This keeps a single step from skipping both crossings in a grazing pass.
-if abs(speed) < v_circular:
-    semi_major_axis = r0_norm / (1 + eccentricity)
-    perigee = semi_major_axis * (1 - eccentricity)
-    if perigee < R_earth:
-        t_final = np.pi * np.sqrt(semi_major_axis**3 / mu)  # half a period
+    # Select initial tangential velocity
+    if orbit_type == "circular":
+        speed = v_circular
+    elif orbit_type == "elliptical":
+        speed = 1.2 * v_circular
+    elif orbit_type == "escape":
+        speed = 1.05 * v_escape
+    elif orbit_type == "custom":
+        if not np.isfinite(custom_speed_factor):
+            raise ValueError("The speed factor must be finite.")
+        speed = custom_speed_factor * v_circular
+    else:
+        raise ValueError(
+            "Invalid orbit_type. Choose from: "
+            "'circular', 'elliptical', 'escape', 'custom'."
+        )
 
-t_span = (0.0, t_final)
-t_eval = np.linspace(t_span[0], t_span[1], 3000)
+    v0 = np.array([0.0, speed])
+
+    # Full initial state vector: [x, y, vx, vy]
+    y0 = np.hstack([r0, v0])
+
+    # Energy and angular momentum per unit mass (J/kg and m^2/s)
+    specific_energy = 0.5 * np.dot(v0, v0) - mu / r0_norm
+    specific_angular_momentum = r0[0] * v0[1] - r0[1] * v0[0]
+
+    # The initial velocity is tangential. This form avoids taking the square
+    # root of a tiny negative round-off error for a circular orbit.
+    eccentricity = abs((speed / v_circular)**2 - 1.0)
+
+    # Characteristic orbital period for a circular orbit at the initial radius
+    T_circular = 2 * np.pi * np.sqrt(r0_norm**3 / mu)
+
+    if orbit_type == "escape":
+        t_final = 1.5 * T_circular
+    else:
+        t_final = 3.0 * T_circular
+
+    # Below circular speed we start at the farthest point of an ellipse.
+    # If its closest point is inside Earth, integrate only up to that point.
+    # This keeps a single step from skipping both crossings in a grazing pass.
+    if abs(speed) < v_circular:
+        semi_major_axis = r0_norm / (1 + eccentricity)
+        perigee = semi_major_axis * (1 - eccentricity)
+        if perigee < R_earth:
+            t_final = np.pi * np.sqrt(semi_major_axis**3 / mu)  # half a period
+
+    t_span = (0.0, t_final)
+    t_eval = np.linspace(t_span[0], t_span[1], 3000)
+
+    sol = solve_ivp(
+        two_body_equations,
+        t_span,
+        y0,
+        t_eval=t_eval,
+        events=hit_earth_event,
+        # Keep numerical drift small even for the ideal 1 m circular orbit.
+        rtol=1e-10,
+        atol=1e-8
+    )
+
+    if not sol.success:
+        raise RuntimeError(sol.message)
+
+    # An impact can fall between two output times. Include the exact event
+    # state in the plotted trajectory and in the minimum distance below.
+    states = sol.y
+    impact_time = None
+    if sol.t_events[0].size:
+        impact_time = sol.t_events[0][0]
+        if impact_time > sol.t[-1]:
+            states = np.column_stack((states, sol.y_events[0][0]))
+
+    if np.isclose(specific_energy, 0.0, atol=1e-6):
+        orbit_nature = "parabolic"
+    elif specific_energy < 0:
+        orbit_nature = "bound"
+    else:
+        orbit_nature = "unbound"
+
+    print("Selected orbit type:", orbit_type)
+    print("Initial position vector r0 (m):", r0)
+    print("Initial distance from Earth's center (km):", r0_norm / 1e3)
+    print("Initial velocity vector v0 (m/s):", v0)
+    print("Initial speed |v0| (km/s):", np.linalg.norm(v0) / 1e3)
+    print("Circular speed at this altitude (km/s):", v_circular / 1e3)
+    print("Escape speed at this altitude (km/s):", v_escape / 1e3)
+    print("Specific mechanical energy (J/kg):", specific_energy)
+    print("Expected orbit nature:", orbit_nature)
+    print("Speed ratio v/v_circular:", speed / v_circular)
+    print("Speed ratio v/v_escape:", speed / v_escape)
+    print("Specific angular momentum (m^2/s):", specific_angular_momentum)
+    print("Orbital eccentricity:", eccentricity)
+
+    x_m, y_m, vx_m, vy_m = states
+
+    r_m = np.sqrt(x_m**2 + y_m**2)
+    v_m = np.sqrt(vx_m**2 + vy_m**2)
+
+    x = x_m / 1e3
+    y = y_m / 1e3
+    r_km = r_m / 1e3
+
+    r_min = r_km.min()
+    r_max = r_km.max()
+
+    print("Minimum distance from Earth's center (km):", r_min)
+    print("Maximum distance from Earth's center (km):", r_max)
+
+    if impact_time is not None:
+        print("The spacecraft hits Earth.")
+        print("Impact time (s):", impact_time)
+        print("Impact time (min):", impact_time / 60)
+    else:
+        print("No impact detected during the integration interval.")
+
+    plot_trajectory(x, y, orbit_type, h, speed, v_circular, v_escape, impact_time)
+    return sol, states, eccentricity
 
 
-# ============================================================
-# 8. Numerical integration
-# ============================================================
+def plot_trajectory(x, y, orbit_type, h, speed, v_circular, v_escape, impact_time):
+    fig, ax = plt.subplots(figsize=(7, 7.5))
+    fig.subplots_adjust(left=0.14, right=0.96, bottom=0.16, top=0.90)
 
-sol = solve_ivp(
-    two_body_equations,
-    t_span,
-    y0,
-    t_eval=t_eval,
-    events=hit_earth_event,
-    # Keep numerical drift small even for the ideal 1 m circular orbit.
-    rtol=1e-10,
-    atol=1e-8
-)
+    # Trajectory
+    ax.plot(x, y, label="Trajectory", linewidth=2, color="#105785")
 
-if not sol.success:
-    raise RuntimeError(sol.message)
+    # Mark the start and, when present, the point of contact.
+    ax.plot(x[0], y[0], "o", label="Initial position", color="#d87400", markersize=8)
+    if impact_time is not None:
+        ax.plot(x[-1], y[-1], "X", color="#a32242", markersize=9,
+                label=f"Impact ({impact_time:.2f} s)")
 
+    # Earth as a filled circle
+    earth = plt.Circle((0, 0), R_earth / 1e3, facecolor="#cbe5ee",
+                       edgecolor="#5092a5", label="Earth")
+    ax.add_patch(earth)
 
-# ============================================================
-# 9. Extract solution
-# ============================================================
+    # Formatting
+    ax.set_aspect("equal", adjustable="box")
+    ax.grid(True, alpha=0.3)
+    ax.set_xlabel("x (km)")
+    ax.set_ylabel("y (km)")
+    if orbit_type == "escape":
+        speed_label = f"{speed / v_escape:g} × escape speed"
+    else:
+        speed_label = f"{speed / v_circular:g} × circular speed"
+    ax.set_title(f"Newtonian trajectory ({orbit_type})\n"
+                 f"h = {h / 1e3:g} km   ·   v₀ = {speed_label}", pad=12)
+    fig.legend(loc="lower center", ncol=4, frameon=False, columnspacing=1.2)
 
-# An impact can fall between two output times. Include the exact event
-# state in the plotted trajectory and in the minimum distance below.
-states = sol.y
-impact = sol.t_events[0].size > 0
-if impact:
-    impact_time = sol.t_events[0][0]
-    if impact_time > sol.t[-1]:
-        states = np.column_stack((states, sol.y_events[0][0]))
+    # Automatic square limits with a small margin
+    pad = 0.08
+    xmin, xmax = x.min(), x.max()
+    ymin, ymax = y.min(), y.max()
 
-x_m, y_m, vx_m, vy_m = states
+    # Include Earth in the limits
+    xmin = min(xmin, -R_earth / 1e3)
+    xmax = max(xmax,  R_earth / 1e3)
+    ymin = min(ymin, -R_earth / 1e3)
+    ymax = max(ymax,  R_earth / 1e3)
 
-r_m = np.sqrt(x_m**2 + y_m**2)
-v_m = np.sqrt(vx_m**2 + vy_m**2)
+    cx = 0.5 * (xmin + xmax)
+    cy = 0.5 * (ymin + ymax)
+    half = 0.5 * max(xmax - xmin, ymax - ymin)
+    half *= (1 + pad)
 
-x = x_m / 1e3
-y = y_m / 1e3
-r_km = r_m / 1e3
-
-r_min = r_km.min()
-r_max = r_km.max()
-
-print("Minimum distance from Earth's center (km):", r_min)
-print("Maximum distance from Earth's center (km):", r_max)
-
-if impact:
-    print("The spacecraft hits Earth.")
-    print("Impact time (s):", impact_time)
-    print("Impact time (min):", impact_time / 60)
-else:
-    print("No impact detected during the integration interval.")
+    ax.set_xlim(cx - half, cx + half)
+    ax.set_ylim(cy - half, cy + half)
 
 
-# ============================================================
-# 10. Plot
-# ============================================================
-
-fig, ax = plt.subplots(figsize=(7, 7.5))
-fig.subplots_adjust(left=0.14, right=0.96, bottom=0.16, top=0.90)
-
-# Trajectory
-ax.plot(x, y, label="Trajectory", linewidth=2, color="#105785")
-
-# Mark the start and, when present, the point of contact.
-ax.plot(x[0], y[0], "o", label="Initial position", color="#d87400", markersize=8)
-if impact:
-    ax.plot(x[-1], y[-1], "X", color="#a32242", markersize=9,
-            label=f"Impact ({impact_time:.2f} s)")
-
-# Earth as a filled circle
-earth = plt.Circle((0, 0), R_earth / 1e3, facecolor="#cbe5ee",
-                   edgecolor="#5092a5", label="Earth")
-ax.add_patch(earth)
-
-# Formatting
-ax.set_aspect("equal", adjustable="box")
-ax.grid(True, alpha=0.3)
-ax.set_xlabel("x (km)")
-ax.set_ylabel("y (km)")
-if orbit_type == "escape":
-    speed_label = f"{speed / v_escape:g} × escape speed"
-else:
-    speed_label = f"{speed / v_circular:g} × circular speed"
-ax.set_title(f"Newtonian trajectory ({orbit_type})\n"
-             f"h = {h / 1e3:g} km   ·   v₀ = {speed_label}", pad=12)
-fig.legend(loc="lower center", ncol=4, frameon=False, columnspacing=1.2)
-
-# Automatic square limits with a small margin
-pad = 0.08
-xmin, xmax = x.min(), x.max()
-ymin, ymax = y.min(), y.max()
-
-# Include Earth in the limits
-xmin = min(xmin, -R_earth / 1e3)
-xmax = max(xmax,  R_earth / 1e3)
-ymin = min(ymin, -R_earth / 1e3)
-ymax = max(ymax,  R_earth / 1e3)
-
-cx = 0.5 * (xmin + xmax)
-cy = 0.5 * (ymin + ymax)
-half = 0.5 * max(xmax - xmin, ymax - ymin)
-half *= (1 + pad)
-
-ax.set_xlim(cx - half, cx + half)
-ax.set_ylim(cy - half, cy + half)
-
-plt.show()
+if __name__ == "__main__":
+    run_orbit(orbit_type, h, custom_speed_factor)
+    plt.show()

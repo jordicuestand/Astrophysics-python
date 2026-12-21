@@ -1,43 +1,14 @@
 # Cosmology
 
-This folder contains Python experiments related to some fundamental
-concepts of cosmology discussed in Chapter 8, **"The Dynamics of the
-Universe"**, of the book.
+These two experiments accompany Chapter 8, *La dinámica del Universo*.
+The directory retains its original name so existing links still work.
 
-The programs allow you to explore some of the relationships and models
-that describe the expansion of the Universe.
+1. [Hubble’s law](01_hubble_law/README.md) uses simulated galaxies to
+   estimate the present expansion rate. Compare nearby galaxies with a
+   sample extending to 200 Mpc.
+2. [The Hubble parameter and the scale factor](02_lcdm_expansion/README.MD)
+   follows the relative contributions of radiation, matter and a
+   cosmological constant. Compare the behaviour of H(a) with the
+   acceleration of the expansion in figure 94.
 
-## Experiments
-
-### 01 — Hubble Law
-
-`01_hubble_law/hubble_law.py`
-
-Explores the relationship between galaxy distance and recession velocity
-described by Hubble's law.
-
-The experiment includes simulated peculiar velocities and shows how the
-global Hubble relation emerges from observational scatter.
-
-### 02 — Lambda-CDM Expansion
-
-`02_lcdm_expansion/lcdm_expansion.py`
-
-Explores the evolution of the expansion rate in a simplified flat
-Lambda-CDM Universe.
-
-The experiment shows the changing contributions of radiation, matter and
-dark energy and allows the user to compare different cosmological models.
-
-## Relationship to the Book
-
-These experiments complement the sections of Chapter 8 dedicated to:
-
-- the expansion of the Universe;
-- Hubble's law and the Hubble parameter;
-- the evolution of the expansion rate;
-- radiation-, matter- and dark-energy-dominated epochs;
-- basic cosmological models.
-
-The programs allow you to visualize and experiment with some of the
-mathematical and physical concepts described in the text.
+See the [laboratory index](../README.md) for installation and commands.

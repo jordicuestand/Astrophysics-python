@@ -1,5 +1,7 @@
 # Hubble's Law: Measuring the Expansion of the Universe
 
+Chapter 8, §§8.1–8.3, printed pages 230–238 (PDF pages 225–233).
+
 ## 1. Overview
 
 This Python experiment illustrates **Hubble's law**, the empirical relation between the distance of a galaxy and its recession velocity:
@@ -10,9 +12,9 @@ $$
 
 where:
 
-- \(v\) is the recession velocity of the galaxy,
-- \(d\) is its distance,
-- \(H_0\) is the present-day Hubble constant.
+- $v$ is the recession velocity of the galaxy,
+- $d$ is its distance,
+- $H_0$ is the present-day Hubble constant.
 
 A perfectly homogeneous expanding Universe would produce a straight line in a velocity-distance diagram.
 
@@ -23,7 +25,7 @@ This simulation reproduces both effects:
 1. the systematic recession caused by cosmic expansion;
 2. random peculiar velocities superimposed on that expansion.
 
-The program then tries to recover \(H_0\) from the simulated observations, in much the same conceptual way that astronomers infer cosmological parameters from observational data.
+The program then tries to recover $H_0$ from the simulated observations, in much the same conceptual way that astronomers infer cosmological parameters from observational data.
 
 ---
 
@@ -59,39 +61,32 @@ the [reference figure](images/hubble_law_example.png) unchanged.
 
 ## 3. What the figure shows
 
-The program generates two panels.
+With the defaults, the 50 galaxies give **69.56 km/s/Mpc**, a Hubble
+radius of about **4,310 Mpc** and a Hubble time of **14.06 billion years**.
+
+![Simulated velocities and residuals with seed 42](images/hubble_law_example.png)
 
 ### Left panel — Hubble diagram
 
-Each point represents a simulated galaxy.
-
-The general trend follows
-
-$$
-v = H_0 d
-$$
-
-but the galaxies do not fall exactly on the line because a random peculiar velocity has been added to each one.
-
-The shaded region represents a characteristic range of one standard deviation (\(\pm1\sigma\)) of the simulated peculiar velocities.
-
-The important point is not that every galaxy follows Hubble's law exactly, but that the **global distance-velocity relation emerges from the population of galaxies**.
+The dashed line is the input law. The solid line is fitted to the
+simulated galaxies. The shaded band extends one input standard deviation
+$\sigma$ above and below the **fitted** line. It illustrates the scale of
+peculiar velocities. A confidence interval for the fitted slope would
+require a separate calculation.
 
 ### Right panel — velocity residuals
 
-For every galaxy, the program calculates
+Each point is the vertical distance from the fitted line, with its sign.
 
 $$
-\Delta v = v_{\rm observed} - v_{\rm predicted}.
+\Delta v_i = v_{i,\rm observed} - H_{0,\rm fit} d_i.
 $$
 
-The dominant Hubble expansion has therefore been removed.
-
-What remains is mainly the simulated peculiar velocity.
-
-Notice that the vertical scale is much smaller than in the left panel. The right panel can be understood as a **magnified view of the velocity scatter around the Hubble relation**, after subtracting the fitted expansion.
-
-This explains why the left panel may look very well aligned while the right panel appears highly scattered: the same deviations are being examined on a much finer velocity scale.
+The dotted lines mark the same $\pm\sigma$ scale. Find the point near
+49 Mpc and +396 km/s, then locate that galaxy in the left panel. The
+residual includes a small contribution from the difference between
+the input and fitted slopes. Set `peculiar_sigma = 0` to make the two
+lines coincide and the residuals vanish up to rounding.
 
 ---
 
@@ -112,6 +107,12 @@ peculiar_sigma = 250.0
 
 random_seed = 42
 ```
+
+Choose finite numbers with `H0 > 0`, `0 <= min_distance < max_distance`
+and `peculiar_sigma >= 0`. Use a positive integer sample size and a
+non-negative integer seed. A very small or noisy sample can give a
+non-positive slope. In that case the program stops before calculating
+the radius and time. Increase the sample size or reduce the dispersion.
 
 ### `H0` — Hubble constant
 
@@ -139,7 +140,7 @@ For example:
 
 `H0 = 70` is a useful approximate value for this educational experiment.
 
-Modern determinations of \(H_0\) depend on the observational method and cosmological inference used. Values around **67–74 km/s/Mpc** provide physically meaningful experiments.
+Modern determinations of $H_0$ depend on the observational method and cosmological inference used. Values around **67–74 km/s/Mpc** provide physically meaningful experiments.
 
 Try, for example:
 
@@ -155,7 +156,7 @@ H0 = 73.0
 
 These values approximately illustrate the well-known **Hubble tension** between determinations based on the early Universe and measurements based on the local astronomical distance scale.
 
-This simulation does **not** attempt to resolve that tension. It simply allows the effect of different values of $\(H_0\)$ to be explored.
+This simulation does **not** attempt to resolve that tension. It simply allows the effect of different values of $H_0$ to be explored.
 
 ---
 
@@ -226,7 +227,7 @@ $$
 
 A peculiar velocity of a few hundred km/s is therefore a substantial fraction of the cosmological recession velocity.
 
-The Hubble relation becomes noticeably noisy.
+The Hubble relation becomes noticeably noisy. With seed 42 and the other defaults, the fitted slope falls to **66.26 km/s/Mpc**.
 
 ### Experiment B — larger scale
 
@@ -260,11 +261,11 @@ The peculiar velocities have not become smaller at large distances. Rather, the 
 
 The program does not only draw the theoretical Hubble law.
 
-It treats the simulated galaxies as if they were observations and estimates \(H_0\) from them.
+It treats the simulated galaxies as if they were observations and estimates $H_0$ from them.
 
 The fitted model is
 
-$$ 
+$$
 v = H_{0,\rm fit} d.
 $$
 
@@ -272,12 +273,12 @@ The line is constrained to pass through the origin, giving the least-squares est
 
 $$ H_{0,\rm fit} = \frac{\sum_i d_i v_i} {\sum_i d_i^2} $$ .
 
-The program prints both the value used to generate the artificial Universe and the value recovered from the simulated observations:
+With the default settings the program prints
 
 ```text
 Input H0:             70.00 km/s/Mpc
-Estimated H0:         ...
-Difference:           ... %
+Estimated H0:         69.56 km/s/Mpc
+Difference:           -0.63 %
 ```
 
 They will generally not be exactly equal because the simulated observations contain peculiar velocities.
@@ -308,7 +309,7 @@ and finally:
 n_galaxies = 500
 ```
 
-With only a few galaxies, random peculiar velocities can noticeably affect the fitted value of \(H_0\).
+With only a few galaxies, random peculiar velocities can noticeably affect the fitted value of $H_0$.
 
 With many galaxies, positive and negative peculiar velocities tend to compensate statistically, and the estimated slope generally becomes more stable.
 
@@ -334,7 +335,7 @@ random_seed = 10
 random_seed = 100
 ```
 
-The individual galaxies will change, and so will the estimated \(H_0\).
+The individual galaxies will change, and so will the estimated $H_0$.
 
 This is particularly interesting when `n_galaxies` is small.
 
@@ -342,7 +343,7 @@ This is particularly interesting when `n_galaxies` is small.
 
 ## 9. Hubble radius
 
-Once \(H_0\) has been estimated, the program calculates the Hubble radius:
+Once $H_0$ has been estimated, the program calculates the Hubble radius:
 
 $$
 R_H = \frac{c}{H_0}.
@@ -394,17 +395,11 @@ $$
 t_H \approx 14\ {\rm billion\ years}.
 $$
 
-This is remarkably close to the actual age of the Universe.
-
-However:
-
-> The Hubble time is not, in general, exactly equal to the age of the Universe.
-
-The equality would only follow directly from a simplified model in which the expansion rate behaved in a particular way.
-
-In the real Universe, the expansion rate has evolved with cosmic time: radiation, matter and dark energy have dominated at different epochs.
-
-This is the subject of the next cosmology experiment in this repository.
+The Hubble time gives a scale for the age of the Universe. In the
+linear extrapolation illustrated by figure 89 (printed page 236, PDF
+page 231), keeping the recession **velocity** fixed gives $d/v=1/H_0$.
+Keeping **H** fixed instead gives $\dot d=Hd$ and exponential growth,
+as in appendix A9.4. The actual age depends on the expansion history.
 
 ---
 
@@ -420,8 +415,8 @@ Some useful combinations are:
 | Strong local motions | 70 | 200 | 500 | 50 |
 | Small sample | 70 | 200 | 250 | 10 |
 | Large survey | 70 | 200 | 250 | 500 |
-| Lower $\(H_0\)$ | 67.4 | 200 | 250 | 50 |
-| Higher $\(H_0\)$ | 73 | 200 | 250 | 50 |
+| Lower $H_0$ | 67.4 | 200 | 250 | 50 |
+| Higher $H_0$ | 73 | 200 | 250 | 50 |
 
 Do not just look at the fitted line.
 
@@ -429,7 +424,7 @@ For every experiment, compare:
 
 - the scatter in the Hubble diagram;
 - the residual plot;
-- the input and recovered values of $\(H_0\)$;
+- the input and recovered values of $H_0$;
 - the Hubble radius;
 - the Hubble time.
 
@@ -445,7 +440,7 @@ In particular:
 - peculiar velocities follow a simple Gaussian distribution;
 - observational uncertainties in distance and velocity are ignored;
 - selection effects are ignored;
-- the linear relation $\(v=H_0d\)$ is used;
+- the linear relation $v=H_0d$ is used;
 - relativistic and high-redshift effects are not included;
 - the evolution of the Hubble parameter with cosmic time is not included.
 
@@ -469,4 +464,5 @@ It provides a computational version of several concepts introduced there:
 - the Hubble time;
 - the observational determination of cosmological parameters.
 
-The next cosmology experiment will go beyond a constant present-day \(H_0\) and explore how the expansion rate changes with the scale factor in the standard $\(\Lambda\)CDM$ cosmological model.
+The [next experiment](../02_lcdm_expansion/README.MD) explores how
+the Hubble parameter varies with the scale factor in a flat ΛCDM model.

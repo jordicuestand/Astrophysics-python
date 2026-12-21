@@ -1,201 +1,96 @@
-# ============================================================
-#02_stellar_parallax.py
-# ============================================================
-import os
-import numpy as np
+"""Annual parallax of a fixed star seen from a circular Earth orbit."""
+
 import matplotlib.pyplot as plt
+import numpy as np
 
-print("RUNNING:", os.path.abspath(__file__))
-
-
-# ============================================================
-# 1. Physical constants
-# ============================================================
-
-AU = 1.495978707e11       # m, astronomical unit
-PC = 3.085677581e16       # m, parsec
-RAD_TO_ARCSEC = 206264.80624709636
-
-
-# ============================================================
-# 2. User parameters
-# ============================================================
 
 distance_pc = 10.0        # Distance to the star in parsecs
-beta_deg = 45.0           # Ecliptic latitude of the star in degrees
-n_points = 500            # Number of samples along Earth's orbit
+beta_deg = 45.0           # Ecliptic latitude in degrees
+n_points = 500            # Samples per year, including the four quarter phases
+
+RAD_TO_ARCSEC = 180 * 3600 / np.pi
 
 
-# ============================================================
-# 3. Derived quantities
-# ============================================================
+def parallax(distance_pc, beta_deg, n_points):
+    """Return orbital phases and sky offsets in arcseconds."""
+    if not np.isfinite(distance_pc) or distance_pc <= 0:
+        raise ValueError("Distance in parsecs must be positive and finite.")
+    if not np.isfinite(beta_deg) or not -90 <= beta_deg <= 90:
+        raise ValueError("Ecliptic latitude must be between -90 and 90 degrees.")
+    if not isinstance(n_points, int) or n_points < 4:
+        raise ValueError("Use at least four samples and an integer n_points.")
 
-distance = distance_pc * PC
-beta = np.radians(beta_deg)
+    # Sample each quarter separately so even an odd count includes the
+    # four cardinal positions. Do not count the start of the next year.
+    quarters = np.array_split(np.arange(n_points), 4)
+    phase = np.concatenate([
+        np.linspace(i, i + 1, len(q), endpoint=False)
+        for i, q in enumerate(quarters)
+    ]) * (np.pi / 2)
+    beta = np.radians(beta_deg)
 
-# Theoretical parallax in arcseconds
-p_theory_arcsec = 1.0 / distance_pc
+    # In AU the Sun-star distance is d(pc) times the arcseconds per radian.
+    # Choose stellar longitude zero. Project the Earth-star vector onto
+    # the east, north and radial directions at the Sun's view of the star.
+    east = -np.sin(phase)
+    north = np.cos(phase) * np.sin(beta)
+    radial = distance_pc * RAD_TO_ARCSEC - np.cos(phase) * np.cos(beta)
+    length = np.hypot(np.hypot(east, north), radial)
+    if np.any(length == 0) or not np.all(np.isfinite(length)):
+        raise ValueError("Choose a stellar distance with a finite line of sight.")
 
-
-# ============================================================
-# 4. Earth's orbit around the Sun
-# ============================================================
-
-t = np.linspace(0.0, 2.0 * np.pi, n_points)
-
-x_earth = AU * np.cos(t)
-y_earth = AU * np.sin(t)
-z_earth = np.zeros_like(t)
-
-
-# ============================================================
-# 5. Star position in space
-# ============================================================
-
-# We choose ecliptic longitude lambda = 0 for simplicity.
-x_star = distance * np.cos(beta)
-y_star = 0.0
-z_star = distance * np.sin(beta)
-
-star_vector = np.array([x_star, y_star, z_star])
-u0 = star_vector / np.linalg.norm(star_vector)
-
-
-# ============================================================
-# 6. Apparent direction from Earth to the star
-# ============================================================
-
-dx = x_star - x_earth
-dy = y_star - y_earth
-dz = z_star - z_earth
-
-r_obs = np.vstack((dx, dy, dz)).T
-norms = np.linalg.norm(r_obs, axis=1)
-u_obs = r_obs / norms[:, None]
+    # For small angles the transverse direction cosines are angles in radians.
+    xi = east / length * RAD_TO_ARCSEC
+    eta = north / length * RAD_TO_ARCSEC
+    return phase, xi, eta
 
 
-# ============================================================
-# 7. Local orthonormal basis on the sky
-# ============================================================
+def plot_parallax(phase, xi, eta, distance_pc, beta_deg):
+    fig, (geometry, sky) = plt.subplots(1, 2, figsize=(11, 5.6))
+    fig.subplots_adjust(bottom=0.21, top=0.81, wspace=0.32, left=0.08, right=0.97)
+    fig.suptitle(f"Annual parallax   ·   {distance_pc:g} pc   ·   β = {beta_deg:g}°",
+                 fontsize=15, y=0.96)
 
-k = np.array([0.0, 0.0, 1.0])
+    # Project onto a single plane spanned by the east and radial directions.
+    # The diagram compresses the star distance, keeping the baseline at 2 AU.
+    t = np.append(phase, 2 * np.pi)
+    geometry.plot(np.sin(t), np.cos(t) * np.cos(np.radians(beta_deg)),
+                  color="#64879c", label="Earth’s orbit")
+    geometry.plot(0, 0, "o", color="#e5a115", ms=10, label="Sun")
+    geometry.plot(0, 3, "*", color="#233955", ms=16, label="Star")
+    geometry.set(xlim=(-2.3, 2.3), ylim=(-1.25, 3.35),
+                 title="Projected orbit  ·  star distance compressed",
+                 xlabel="East (AU)", ylabel="Towards the star (schematic)")
+    geometry.set_yticks([])
 
-if np.linalg.norm(np.cross(k, u0)) < 1e-12:
-    k = np.array([0.0, 1.0, 0.0])
-
-e1 = np.cross(k, u0)
-e1 = e1 / np.linalg.norm(e1)
-
-e2 = np.cross(u0, e1)
-e2 = e2 / np.linalg.norm(e2)
-
-
-# ============================================================
-# 8. Angular displacement in the tangent plane
-# ============================================================
-
-delta = u_obs - u0
-
-xi = delta @ e1
-eta = delta @ e2
-
-xi_arcsec = xi * RAD_TO_ARCSEC
-eta_arcsec = eta * RAD_TO_ARCSEC
-
-
-# ============================================================
-# 9. Informative output
-# ============================================================
-
-semi_width = 0.5 * (xi_arcsec.max() - xi_arcsec.min())
-semi_height = 0.5 * (eta_arcsec.max() - eta_arcsec.min())
-
-print("Distance to the star (pc):", distance_pc)
-print("Ecliptic latitude beta (deg):", beta_deg)
-print("Theoretical parallax (arcsec):", p_theory_arcsec)
-print("Horizontal semi-axis (arcsec):", semi_width)
-print("Vertical semi-axis (arcsec):", semi_height)
+    # Close the curve for display only.
+    sky.plot(np.append(xi, xi[0]), np.append(eta, eta[0]), color="#105785", lw=2)
+    limit = 1.22 * max(abs(xi))
+    sky.set(xlim=(-limit, limit), ylim=(-limit, limit), title="Apparent position",
+            xlabel="East offset (arcsec)", ylabel="North offset (arcsec)")
+    for angle, color, marker in [(90, "#00796b", "o"), (270, "#af3754", "s")]:
+        i = np.argmin(abs(phase - np.radians(angle)))
+        x = np.sin(phase[i])
+        geometry.plot([x, 0], [0, 3], "--", color=color, lw=1.3)
+        geometry.plot(x, 0, marker, color=color, ms=8, label=f"Earth at {angle}°")
+        sky.plot(xi[i], eta[i], marker, color=color, ms=8)
+    for ax in (geometry, sky):
+        ax.set_aspect("equal", adjustable="box")
+        ax.grid(alpha=0.22)
+    fig.legend(loc="lower center", ncol=5, frameon=False)
+    return fig
 
 
-# ============================================================
-# 10. Plot: geometry + apparent motion
-# ============================================================
+def main():
+    phase, xi, eta = parallax(distance_pc, beta_deg, n_points)
+    print("Distance to the star (pc):", distance_pc)
+    print("Ecliptic latitude beta (deg):", beta_deg)
+    print("Theoretical parallax (arcsec):", 1.0 / distance_pc)
+    print("Horizontal semi-axis (arcsec):", np.ptp(xi) / 2)
+    print("Vertical semi-axis (arcsec):", np.ptp(eta) / 2)
+    plot_parallax(phase, xi, eta, distance_pc, beta_deg)
+    plt.show()
 
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 6))
 
-# ------------------------------------------------------------
-# Left panel: physical geometry (not to scale)
-# ------------------------------------------------------------
-
-orbit_scale = AU
-star_scale = 3.0 * AU   # purely visual compression for plotting
-
-x_star_plot = star_scale * np.cos(beta)
-z_star_plot = star_scale * np.sin(beta)
-
-# ------------------------------------------------------------
-# Small schematic parallax ellipse around the star (not to scale)
-# ------------------------------------------------------------
-
-ellipse_size = 0.1 * AU  # purely illustrative scale
-
-phi = np.linspace(0, 2*np.pi, 200)
-
-ellipse_x = x_star_plot + ellipse_size * np.cos(phi)
-ellipse_y = z_star_plot + ellipse_size * np.sin(beta) * np.sin(phi)
-
-ax1.plot(ellipse_x / AU, ellipse_y / AU, linestyle=":", linewidth=1.5)
-
-# Earth's orbit in the x-y plane (shown edge-on as x vs y)
-ax1.plot(x_earth / AU, y_earth / AU, label="Earth's orbit")
-ax1.plot(0, 0, "o", label="Sun")
-ax1.plot(x_star_plot / AU, z_star_plot / AU, "*", markersize=12, label="Star")
-
-# Two Earth positions six months apart
-idx1 = 0
-idx2 = n_points // 2
-
-ax1.plot(x_earth[idx1] / AU, y_earth[idx1] / AU, "o")
-ax1.plot(x_earth[idx2] / AU, y_earth[idx2] / AU, "o")
-
-# Sight lines to the star (schematic)
-ax1.plot(
-    [x_earth[idx1] / AU, x_star_plot / AU],
-    [y_earth[idx1] / AU, z_star_plot / AU],
-    "--"
-)
-ax1.plot(
-    [x_earth[idx2] / AU, x_star_plot / AU],
-    [y_earth[idx2] / AU, z_star_plot / AU],
-    "--"
-)
-
-ax1.set_aspect("equal", adjustable="box")
-ax1.grid(True)
-ax1.set_xlabel("x (AU)")
-ax1.set_ylabel("y / projected height (AU)")
-ax1.set_title("Geometric origin of stellar parallax")
-ax1.legend()
-
-# ------------------------------------------------------------
-# Right panel: apparent motion on the sky
-# ------------------------------------------------------------
-
-ax2.plot(
-    xi_arcsec,
-    eta_arcsec,
-    linestyle="--",
-    linewidth=2,
-    label="Parallax ellipse"
-)
-ax2.plot(xi_arcsec[0], eta_arcsec[0], "o", label="Starting point")
-
-ax2.set_aspect("equal", adjustable="box")
-ax2.grid(True)
-ax2.set_xlabel("Angular displacement along e1 (arcsec)")
-ax2.set_ylabel("Angular displacement along e2 (arcsec)")
-ax2.set_title("Apparent motion on the sky")
-ax2.legend()
-
-plt.tight_layout()
-plt.show()
+if __name__ == "__main__":
+    main()

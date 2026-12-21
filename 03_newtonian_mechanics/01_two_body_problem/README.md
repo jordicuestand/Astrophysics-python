@@ -6,7 +6,9 @@ hits Earth, remains in orbit or escapes.
 
 This experiment accompanies Chapter 3, *Gravedad Newtoniana y Órbitas*, of
 *Astrofísica – La física del origen, evolución y destino del Universo*.
-The example at 400 km uses the same altitude as the satellite on page 99.
+See §§3.2 and 3.4 and the energy and escape example on printed pages
+85–91 and 96–105 (PDF pages 83–89 and 94–103). The 400 km example
+uses the altitude of the satellite on printed page 99.
 
 ## Run the experiment
 
@@ -132,12 +134,15 @@ centre. Angular momentum stays constant. This is why the line from Earth
 to the spacecraft sweeps out equal areas in equal times.
 
 To check both quantities, compare the initial and final values using the
-arrays in section 9 of the script. For example, the following expressions
-give the values at every sample, including the point of impact if there is one.
+arrays inside `run_orbit`. Insert the following lines just after the calculation
+of `v_m` to see the range of each quantity over the trajectory, including
+the point of impact if there is one.
 
 ```python
 energy = 0.5 * v_m**2 - mu / r_m
 angular_momentum = x_m * vy_m - y_m * vx_m
+print(energy.min(), energy.max())
+print(angular_momentum.min(), angular_momentum.max())
 ```
 
 Small differences arise from numerical integration. Try the elliptical

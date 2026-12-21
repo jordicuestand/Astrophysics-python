@@ -1,32 +1,58 @@
 # Astrophysics-python
 
-These Python experiments accompany the book *Astrofísica – La física del origen, evolución y destino del Universo* (*Astrophysics – The Physics of the Origin, Evolution, and Destiny of the Universe*).
+Four Python experiments accompany *Astrofísica – La física del origen,
+evolución y destino del Universo*. Each guide includes the initial settings,
+a figure, questions to explore and the limits of the model.
 
-## Available experiments
+## Find an experiment in the book
 
-| Book chapter | Experiment | What you can explore |
-| --- | --- | --- |
-| 2 | [Stellar parallax](02_distance_measurement/01_stellar_parallax/README.txt) | How the apparent path of a star depends on its distance and ecliptic latitude |
-| 3 | [Two-body problem](03_newtonian_mechanics/01_two_body_problem/README.md) | How the initial speed of a spacecraft affects its orbital energy and trajectory around Earth |
-| 8 | [Hubble's law](03_cosmology/01_hubble_law/README.md) | How the local motions of galaxies affect estimates of the Hubble constant |
-| 8 | [ΛCDM expansion](03_cosmology/02_lcdm_expansion/README.MD) | How the expansion rate H(a) varies with the scale factor a |
+Page numbers refer to the printed page and the page counted from the
+start of the complete v6 PDF. The cosmology directory keeps its original
+prefix `03` and corresponds to Chapter 8.
 
-## Choosing the Python command
+| Chapter and guide | Printed pages | PDF pages | First run and reference figure |
+|---|---|---|---|
+| 2 · [Stellar parallax](02_distance_measurement/01_stellar_parallax/README.md) | 55–58 | 54–57 | A star at 10 pc and 45° traces an [ellipse](02_distance_measurement/01_stellar_parallax/images/02_stellar_parallax.png) with semiaxes 0.1000″ and 0.0707″. |
+| 3 · [Two-body problem](03_newtonian_mechanics/01_two_body_problem/README.md) | 85–91, 96–105 | 83–89, 94–103 | Starting at 100 km with 90% of circular speed, the spacecraft [hits Earth](03_newtonian_mechanics/01_two_body_problem/images/01_Custom_Earth_rocket.png) after 333.54 s. |
+| 8 · [Hubble’s law](03_cosmology/01_hubble_law/README.md) | 230–238 | 225–233 | The [fit to 50 galaxies](03_cosmology/01_hubble_law/images/hubble_law_example.png) gives 69.56 km/s/Mpc with seed 42. |
+| 8 · [H(a) in a flat ΛCDM universe](03_cosmology/02_lcdm_expansion/README.MD) | 249–250 | 244–245 | [H(a) and the density fractions](03_cosmology/02_lcdm_expansion/images/lcdm_expansion_example.png) give H(1) = 70 km/s/Mpc and matter–dark-energy equality at a ≈ 0.754. |
 
-The examples use `python`. Open PowerShell or Command Prompt on Windows, or a terminal on Linux or macOS. Run `python --version`. If it reports Python 3, use the commands as written.
+## Set up Python
 
-If `python` is unavailable or points to a different version, try the command that matches your installation.
+Use a terminal in the `Astrophysics-python` directory. Check `python --version`.
+If needed, use `python3` on Linux or macOS or `py` on Windows to select
+Python 3. Create a virtual environment using that command.
 
-- **Windows** — Try `py --version` if you have the Python launcher. If it reports Python 3, use `py` in place of `python`.
-- **Linux and macOS** — Try `python3 --version`. If it reports Python 3, use `python3` in place of `python`.
+```text
+python -m venv .venv
+```
 
-Use the same command to install packages and run the experiments. For example, if you use `py`, replace `python -m pip` with `py -m pip`. If you use `python3`, replace it with `python3 -m pip`.
+If Python reports that `ensurepip` is missing, install the matching
+`venv` package for your Python version or, if you already have
+`virtualenv`, use `python -m virtualenv .venv` to create the environment.
 
-## Running an experiment
+Activate it using the command for your shell.
 
-Use Python 3 with NumPy and Matplotlib. The two-body problem also requires SciPy.
+| Shell | Command |
+|---|---|
+| Linux or macOS (bash or zsh) | `source .venv/bin/activate` |
+| Windows PowerShell | `.\.venv\Scripts\Activate.ps1` |
+| Windows Command Prompt | `.venv\Scripts\activate.bat` |
 
-From the `Astrophysics-python` repository root, run one of these commands to see the default results.
+Install the [dependencies](requirements.txt) in the active environment.
+
+```text
+python -m pip install -r requirements.txt
+```
+
+All four scripts use NumPy and Matplotlib. Only the orbital calculation
+requires SciPy. A tested combination is Python 3.10.12, NumPy 1.24.2,
+Matplotlib 3.5.1 and SciPy 1.8.0. The dependency list allows other
+compatible versions. No astronomical data downloads are needed.
+
+## Run one experiment
+
+From the repository root, choose one command.
 
 ```text
 python 02_distance_measurement/01_stellar_parallax/stellar_parallax.py
@@ -35,7 +61,30 @@ python 03_cosmology/01_hubble_law/hubble_law.py
 python 03_cosmology/02_lcdm_expansion/lcdm_expansion.py
 ```
 
-Each script prints numerical results and displays a figure. To try a different example, edit the parameters near the top of the script and run it again.
+Each script prints numerical results and opens a figure. Change parameters
+near the top of the script, save it and run again. The cosmology guides
+explain how to save a PNG automatically in the experiment's `output/`
+folder. The reference images are in `images/`.
+
+For a desktop check, run each command with an interactive Matplotlib
+backend such as TkAgg or QtAgg. Check that the window opens, resize it,
+zoom in, restore the original view and close it. The terminal should
+return to the prompt. If only text appears, check that your Python
+installation supports Tk or Qt and has access to a graphical display.
+
+## Check the laboratory
+
+With the original settings, run the [regression tests](tests/test_lab.py)
+from the repository root.
+
+```text
+python -m unittest discover -s tests -v
+```
+
+The tests render figures without a desktop using Matplotlib's Agg backend.
+They check the reference results, limiting cases, invalid inputs, finite
+values, local links and optional save locations. Restore the original
+settings after experimenting to reproduce the reference results.
 
 ## Planned experiments
 

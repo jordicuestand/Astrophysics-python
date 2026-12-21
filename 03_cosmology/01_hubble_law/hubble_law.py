@@ -48,236 +48,107 @@ MPC_IN_KM = 3.085677581e19
 SECONDS_PER_YEAR = 365.25 * 24 * 3600
 
 
-# ============================================================
-# GENERATE A SIMULATED GALAXY SAMPLE
-# ============================================================
+def simulate(H0, n_galaxies, min_distance, max_distance, peculiar_sigma, random_seed):
+    """Generate distances in Mpc and observed velocities in km/s."""
+    if not np.isfinite(H0) or H0 <= 0:
+        raise ValueError("H0 must be positive and finite.")
+    if not isinstance(n_galaxies, int) or isinstance(n_galaxies, bool) or n_galaxies < 1:
+        raise ValueError("n_galaxies must be a positive integer.")
+    if not 0 <= min_distance < max_distance < np.inf:
+        raise ValueError("Use finite distances with 0 <= min_distance < max_distance.")
+    if not np.isfinite(peculiar_sigma) or peculiar_sigma < 0:
+        raise ValueError("peculiar_sigma must be finite and non-negative.")
+    if not isinstance(random_seed, int) or isinstance(random_seed, bool) or random_seed < 0:
+        raise ValueError("random_seed must be a non-negative integer.")
 
-rng = np.random.default_rng(random_seed)
-
-# Random galaxy distances
-distance = rng.uniform(
-    min_distance,
-    max_distance,
-    n_galaxies
-)
-
-# Sort distances only to make plots easier to read
-distance.sort()
-
-# Ideal recession velocity from Hubble's law
-velocity_hubble = H0 * distance
-
-# Random peculiar velocities
-peculiar_velocity = rng.normal(
-    loc=0.0,
-    scale=peculiar_sigma,
-    size=n_galaxies
-)
-
-# "Observed" recession velocity
-velocity_observed = velocity_hubble + peculiar_velocity
+    rng = np.random.default_rng(random_seed)
+    distance = np.sort(rng.uniform(min_distance, max_distance, n_galaxies))
+    peculiar_velocity = rng.normal(0.0, peculiar_sigma, n_galaxies)
+    velocity_observed = H0 * distance + peculiar_velocity
+    return distance, velocity_observed
 
 
-# ============================================================
-# ESTIMATE H0 FROM THE SIMULATED OBSERVATIONS
-# ============================================================
-
-# Least-squares fit constrained to pass through the origin:
-#
-#     v = H0_fit * d
-#
-# For this model:
-#
-#     H0_fit = sum(d * v) / sum(d^2)
-
-H0_fit = np.sum(distance * velocity_observed) / np.sum(distance**2)
-
-velocity_fit = H0_fit * distance
-
-residuals = velocity_observed - velocity_fit
+def fit_hubble(distance, velocity_observed):
+    """Least squares through the origin, for an expanding universe."""
+    denominator = np.sum(distance**2)
+    if not np.isfinite(denominator) or denominator <= 0:
+        raise ValueError("The fit needs a finite, non-zero sum of squared distances.")
+    H0_fit = np.sum(distance * velocity_observed) / denominator
+    if not np.isfinite(H0_fit) or H0_fit <= 0:
+        raise ValueError("The fitted slope must be positive and finite. "
+                         "Try more galaxies or a smaller velocity dispersion.")
+    return H0_fit
 
 
-# ============================================================
-# HUBBLE RADIUS
-# ============================================================
-
-# R_H = c / H0
-#
-# Because c is in km/s and H0 in km/s/Mpc,
-# the result is directly obtained in Mpc.
-
-hubble_radius_mpc = c / H0_fit
-
-hubble_radius_billion_ly = (
-    hubble_radius_mpc * 3.26156 / 1000
-)
+def hubble_scales(H0_fit):
+    """Return c/H0 in Mpc and 1/H0 in billions of years."""
+    if not np.isfinite(H0_fit) or H0_fit <= 0:
+        raise ValueError("Hubble scales require a positive, finite slope.")
+    hubble_radius_mpc = c / H0_fit
+    hubble_time_billion_years = MPC_IN_KM / H0_fit / SECONDS_PER_YEAR / 1e9
+    if not np.isfinite(hubble_radius_mpc) or not np.isfinite(hubble_time_billion_years):
+        raise ValueError("The slope is too small to compute finite Hubble scales.")
+    return hubble_radius_mpc, hubble_time_billion_years
 
 
-# ============================================================
-# HUBBLE TIME
-# ============================================================
+def plot_hubble(distance, velocity_observed, H0, H0_fit, peculiar_sigma):
+    velocity_fit = H0_fit * distance
+    residuals = velocity_observed - velocity_fit
+    fig, (diagram, scatter) = plt.subplots(1, 2, figsize=(12, 5.6), sharex=True)
+    fig.subplots_adjust(left=0.085, right=0.97, bottom=0.22, top=0.81, wspace=0.27)
+    fig.suptitle(f"Hubble’s law   ·   {len(distance)} simulated galaxies   ·   "
+                 f"σ = {peculiar_sigma:g} km/s", fontsize=15, y=0.96)
 
-# t_H = 1 / H0
-#
-# First convert H0 from km/s/Mpc to s^-1.
-
-H0_si = H0_fit / MPC_IN_KM
-
-hubble_time_seconds = 1.0 / H0_si
-
-hubble_time_billion_years = (
-    hubble_time_seconds
-    / SECONDS_PER_YEAR
-    / 1e9
-)
-
-
-# ============================================================
-# PRINT RESULTS
-# ============================================================
-
-difference_percent = 100 * (H0_fit - H0) / H0
-
-print()
-print("HUBBLE LAW SIMULATION")
-print("---------------------")
-print(f"Input H0:             {H0:.2f} km/s/Mpc")
-print(f"Estimated H0:         {H0_fit:.2f} km/s/Mpc")
-print(f"Difference:           {difference_percent:+.2f} %")
-print()
-print(f"Hubble radius:        {hubble_radius_mpc:.0f} Mpc")
-print(
-    f"Hubble radius:        "
-    f"{hubble_radius_billion_ly:.2f} billion light-years"
-)
-print(
-    f"Hubble time:          "
-    f"{hubble_time_billion_years:.2f} billion years"
-)
-print()
+    # Draw the lines from the origin even for a single galaxy.
+    d = np.array([0, distance.max()])
+    diagram.scatter(distance, velocity_observed, label="Galaxies", color="#105785", zorder=3)
+    if peculiar_sigma > 0:
+        diagram.plot(d, H0 * d, "--", color="#00796b", label=f"Input H₀ = {H0:.2f}")
+        diagram.fill_between(d, H0_fit * d - peculiar_sigma, H0_fit * d + peculiar_sigma,
+                             color="#105785", alpha=0.14, label="Fit ± σ")
+        scatter.axhline(peculiar_sigma, ls=":", color="#105785")
+        scatter.axhline(-peculiar_sigma, ls=":", color="#105785")
+        label = f"Fitted H₀ = {H0_fit:.2f}"
+    else:
+        label = f"Input and fitted H₀ = {H0_fit:.2f}"
+        # Keep floating-point roundoff from looking like velocity scatter.
+        scatter.set_ylim(-1, 1)
+    diagram.plot(d, H0_fit * d, color="#c35029", label=label)
+    diagram.set(title="Recession velocity", ylabel="Velocity (km/s)")
+    scatter.axhline(0, color="#c35029")
+    scatter.scatter(distance, residuals, color="#105785", zorder=3)
+    scatter.set(title="Residuals about the fitted line", ylabel="Observed − fitted (km/s)")
+    for ax in (diagram, scatter):
+        ax.set_xlabel("Distance (Mpc)")
+        ax.grid(alpha=0.25)
+    fig.legend(loc="lower center", ncol=4, frameon=False,
+               title="H₀ in km/s/Mpc")
+    return fig
 
 
-# ============================================================
-# PLOT
-# ============================================================
-
-fig, (ax1, ax2) = plt.subplots(
-    1,
-    2,
-    figsize=(12, 5)
-)
-
-# ------------------------------------------------------------
-# Left panel: Hubble diagram
-# ------------------------------------------------------------
-
-ax1.scatter(
-    distance,
-    velocity_observed,
-    label="Simulated galaxies"
-)
-
-ax1.plot(
-    distance,
-    velocity_hubble,
-    linestyle="--",
-    label=f"Input law: H₀ = {H0:.1f}"
-)
-
-ax1.plot(
-    distance,
-    velocity_fit,
-    label=f"Best fit: H₀ = {H0_fit:.1f}"
-)
-
-# Show the characteristic scale of peculiar velocities
-ax1.fill_between(
-    distance,
-    velocity_fit - peculiar_sigma,
-    velocity_fit + peculiar_sigma,
-    alpha=0.15,
-    label=f"±1σ peculiar velocity ({peculiar_sigma:.0f} km/s)"
-)
-
-ax1.set_xlabel("Distance [Mpc]")
-ax1.set_ylabel("Recession velocity [km/s]")
-ax1.set_title("Hubble diagram")
-ax1.legend()
-ax1.grid(alpha=0.3)
-
-ax1.text(
-    0.04,
-    0.96,
-    "Galaxies do not fall exactly on a straight line,\n"
-    "but the global distance–velocity relation\n"
-    "emerges clearly from the data.",
-    transform=ax1.transAxes,
-    va="top",
-    fontsize=9,
-    bbox=dict(boxstyle="round", alpha=0.8)
-)
-
-
-# ------------------------------------------------------------
-# Right panel: residual velocities
-# ------------------------------------------------------------
-
-ax2.scatter(
-    distance,
-    residuals
-)
-
-ax2.axhline(
-    0,
-    linestyle="--"
-)
-
-# Characteristic peculiar-velocity scale
-ax2.axhline(
-    peculiar_sigma,
-    linestyle=":",
-    alpha=0.7
-)
-
-ax2.axhline(
-    -peculiar_sigma,
-    linestyle=":",
-    alpha=0.7
-)
-
-ax2.set_xlabel("Distance [Mpc]")
-ax2.set_ylabel("Observed − predicted velocity [km/s]")
-ax2.set_title("Residuals — vertical zoom")
-ax2.grid(alpha=0.3)
-
-ax2.text(
-    0.04,
-    0.96,
-    "Subtracting the predicted Hubble velocity\n"
-    "leaves mainly the simulated peculiar velocities.\n"
-    "The vertical scale is strongly magnified.",
-    transform=ax2.transAxes,
-    va="top",
-    fontsize=9,
-    bbox=dict(boxstyle="round", alpha=0.8)
-)
-
-# ============================================================
-# SAVE FIGURE
-# ============================================================
-
-if save_figure:
-    output_directory = Path(__file__).resolve().parent / "output"
-    output_directory.mkdir(exist_ok=True)
-    output_filename = output_directory / "hubble_law.png"
-
-    plt.savefig(
-        output_filename,
-        dpi=150,
-        bbox_inches="tight"
+def main():
+    distance, velocity_observed = simulate(
+        H0, n_galaxies, min_distance, max_distance, peculiar_sigma, random_seed
     )
+    H0_fit = fit_hubble(distance, velocity_observed)
+    radius, time = hubble_scales(H0_fit)
+    difference_percent = 100 * (H0_fit - H0) / H0
+    print("HUBBLE LAW SIMULATION")
+    print(f"Input H0:             {H0:.2f} km/s/Mpc")
+    print(f"Estimated H0:         {H0_fit:.2f} km/s/Mpc")
+    print(f"Difference:           {difference_percent:+.2f} %")
+    print(f"Hubble radius:        {radius:.0f} Mpc")
+    print(f"Hubble radius:        {radius * 3.26156 / 1000:.2f} billion light-years")
+    print(f"Hubble time:          {time:.2f} billion years")
 
-    print(f"Figure saved as: {output_filename}")
+    fig = plot_hubble(distance, velocity_observed, H0, H0_fit, peculiar_sigma)
+    if save_figure:
+        output = Path(__file__).resolve().parent / "output" / "hubble_law.png"
+        output.parent.mkdir(exist_ok=True)
+        fig.savefig(output, dpi=150, bbox_inches="tight")
+        print(f"Figure saved as: {output}")
+    plt.show()
 
 
-plt.show()
+if __name__ == "__main__":
+    main()
