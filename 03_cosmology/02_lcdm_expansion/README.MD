@@ -538,3 +538,6 @@ as the chapter:
 
 **observed expansion → Hubble constant → evolving Hubble parameter →
 ΛCDM expansion history**
+
+Continue with [Scale factor over time](../03_scale_factor/README.md)
+to see the same model on a time axis and locate the minimum of $\dot a$.

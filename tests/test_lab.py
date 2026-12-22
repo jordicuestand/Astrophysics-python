@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 import matplotlib
 import numpy as np
-from scipy.constants import sigma
+from scipy.constants import Julian_year, parsec, sigma
 from scipy.integrate import trapezoid
 from scipy.optimize import brentq
 
@@ -24,8 +24,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 parallax = import_module("02_distance_measurement.01_stellar_parallax.stellar_parallax")
 orbit = import_module("03_newtonian_mechanics.01_two_body_problem.two_body_problem")
+rv = import_module("03_newtonian_mechanics.02_radial_velocity.radial_velocity")
 hubble = import_module("03_cosmology.01_hubble_law.hubble_law")
 lcdm = import_module("03_cosmology.02_lcdm_expansion.lcdm_expansion")
+scale = import_module("03_cosmology.03_scale_factor.scale_factor")
 planck = import_module("04_radiation.01_blackbody_spectrum.blackbody_spectrum")
 wien = import_module("04_radiation.02_wien_law.wien_law")
 
@@ -42,6 +44,8 @@ class LabTest(unittest.TestCase):
         for module, expected in [
             (parallax, "Theoretical parallax (arcsec): 0.1"),
             (orbit, "Impact time (s): 333.54"),
+            (rv, "Radial velocity semi-amplitude K: 24.6076 m/s"),
+            (scale, "Acceleration begins at a = 0.598634, t = -6.13389 Gyr"),
             (hubble, "Estimated H0:         69.56"),
             (lcdm, "E(a=1):              1.0000000000"),
             (planck, "Betelgeuse · 3,500 K  0.8279 µm"),
@@ -355,8 +359,106 @@ class LabTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             wien.plot_wien((), (3000,))
 
+    def test_barycentre_and_kepler(self):
+        for star, planet, period in [(1, 1, 365.25), (0.25, 2, 10), (1, 0.003146, 365.25)]:
+            with self.subTest(star=star, planet=planet, period=period):
+                separation, radius, speed = rv.circular_orbit(star, planet, period)
+                self.check_finite(separation, radius, speed)
+                mu_star, mu_planet = star * rv.GM_SUN, planet * rv.GM_JUPITER
+                np.testing.assert_allclose(mu_star * radius, mu_planet * (separation - radius))
+                np.testing.assert_allclose(speed**2 / radius, mu_planet / separation**2)
+                np.testing.assert_allclose(2*np.pi*radius/speed, period * 86400)
+        _, _, speed = rv.circular_orbit(1, 1, 365.25)
+        self.assertAlmostEqual(speed, 28.41439414)
+        self.assertAlmostEqual(rv.circular_orbit(1, 1, 365.25/8)[2], 2*speed)
+
+    def test_stellar_projection(self):
+        _, radius, speed = rv.circular_orbit(1, 1, 365.25)
+        for degrees, factor in [(0, 0), (30, 0.5), (60, np.sqrt(3)/2), (90, 1)]:
+            with self.subTest(inclination=degrees):
+                cycles, x, y, velocity, K = rv.project_orbit(radius, speed, degrees, 800)
+                self.check_finite(cycles, x, y, velocity, K)
+                self.assertAlmostEqual(K, speed * factor)
+                self.assertAlmostEqual(np.ptp(x) / (2*radius), 1)
+                self.assertAlmostEqual(np.ptp(y) / (2*radius), np.sqrt(1 - factor**2))
+                self.assertAlmostEqual(np.ptp(velocity), 2*K)
+                quarters = np.searchsorted(cycles, np.arange(9) / 4)
+                np.testing.assert_allclose(velocity[quarters],
+                                           [K, 0, -K, 0, K, 0, -K, 0, K], atol=1e-12)
+                if degrees == 0:
+                    np.testing.assert_array_equal(velocity, 0)
+
+    def test_invalid_radial_velocity(self):
+        for args in [(0, 1, 365), (-1, 1, 365), (1, 0, 10), (1, np.inf, 10),
+                     (1, 1, -3), (1, 1, np.nan)]:
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                rv.circular_orbit(*args)
+        for angle, count in [(-1, 801), (91, 801), (np.nan, 801), (60, 8), (60, 11.5)]:
+            with self.assertRaises(ValueError):
+                rv.project_orbit(1, 1, angle, count)
+
+    def test_scale_factor_reference(self):
+        densities = (scale.Omega_r, scale.Omega_m, scale.Omega_lambda)
+        self.assertEqual(densities, (lcdm.Omega_r, lcdm.Omega_m, lcdm.Omega_lambda))
+        times, a, rate, transition = scale.scale_history(70, *densities, 0.1, 2, 100)
+        self.check_finite(times, a, rate, transition)
+        self.assertTrue(np.all(np.diff(times) > 0))
+        self.assertTrue(np.all(np.diff(a) > 0))
+        today = np.searchsorted(a, 1)
+        self.assertEqual(a[today], 1)
+        self.assertEqual(times[today], 0)
+        self.assertAlmostEqual(rate[today], 1)
+        self.assertAlmostEqual(a[np.argmin(rate)], 0.5986339953)
+        self.assertEqual(a[np.argmin(rate)], transition)
+        self.assertAlmostEqual(times[np.argmin(rate)], -6.13389, places=5)
+        np.testing.assert_allclose(times[[0, -1]], [-12.92622107, 10.68233893])
+        grid, E, _ = lcdm.expansion(*densities, 0.1, 2, 100)
+        np.testing.assert_allclose(rate[np.searchsorted(a, grid)], grid * E)
+
+    def test_single_component_clocks(self):
+        # Obtain the Hubble time independently using SciPy's SI constants.
+        hubble_time = (1e6 * parsec) / 70000 / (1e9 * Julian_year)
+        models = [((1, 0, 0), lambda t: np.sqrt(1 + 2*t)),
+                  ((0, 1, 0), lambda t: (1 + 1.5*t)**(2/3)),
+                  ((0, 0, 1), np.exp)]
+        for densities, solution in models:
+            with self.subTest(densities=densities):
+                times, a, rate, transition = scale.scale_history(70, *densities, 0.1, 2, 101)
+                self.check_finite(times, a, rate)
+                self.assertIsNone(transition)
+                np.testing.assert_allclose(solution(times / hubble_time), a, rtol=2e-8, atol=0)
+
+    def test_matter_lambda_clock(self):
+        m, vacuum = 0.3, 0.7
+        times, a, _, transition = scale.scale_history(70, 0, m, vacuum, 0.1, 3, 100)
+        ratio = np.sqrt(vacuum / m)
+        tau = 2/(3*np.sqrt(vacuum)) * (np.arcsinh(ratio * a**1.5) - np.arcsinh(ratio))
+        hubble_time = scale.MPC_IN_KM / 70 / scale.SECONDS_PER_GYR
+        np.testing.assert_allclose(times, hubble_time * tau, atol=1e-11, rtol=1e-11)
+        self.assertAlmostEqual(transition, (m/(2*vacuum))**(1/3))
+
+    def test_clock_origin_and_hubble_scaling(self):
+        densities = (0.00009, 0.3, 0.69991)
+        for start, stop, sign in [(0.1, 0.5, -1), (1.1, 2, 1)]:
+            times, a, rate, transition = scale.scale_history(70, *densities, start, stop, 40)
+            self.assertTrue(np.all(sign * times > 0))
+            self.assertIsNone(transition)
+            faster = scale.scale_history(140, *densities, start, stop, 40)
+            np.testing.assert_allclose(times, 2*faster[0])
+            fig = scale.plot_history(times, a, rate, transition)
+            self.assertFalse(fig.legends)
+            self.assertEqual(len(fig.axes[0].lines), 1)
+
+    def test_invalid_scale_history(self):
+        for args in [(0, 0, 1, 0, 0.1, 1, 50), (70, -1, 2, 0, 0.1, 1, 50),
+                     (70, 0, np.nan, 0, 0.1, 1, 50), (70, 0, 0.3, 0.6, 0.1, 1, 50),
+                     (70, 0, 1, 0, 0, 1, 50), (70, 0, 1, 0, 1, 1, 50),
+                     (70, 0, 1, 0, 1, np.inf, 50), (70, 0, 1, 0, 0.1, 2, 1)]:
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                scale.scale_history(*args)
+
     def test_optional_save_location(self):
-        for module in (lcdm, hubble, planck, wien):
+        for module in (lcdm, hubble, planck, wien, rv, scale):
             with TemporaryDirectory() as tmp, patch.object(plt, "show"), redirect_stdout(io.StringIO()):
                 path = Path(tmp) / Path(module.__file__).name
                 with patch.object(module, "__file__", str(path)), patch.object(module, "save_figure", True):

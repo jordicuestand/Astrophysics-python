@@ -175,3 +175,10 @@ surface without crossing it.
    distances in each run.
 3. Return to the defaults. Why does the spacecraft hit Earth even though
    its specific energy is negative?
+
+## Follow the motion of the heavier body
+
+The [stellar radial velocity experiment](../02_radial_velocity/README.md)
+keeps both masses in the calculation. A planet makes its host star move
+about their common centre of mass. How much of that motion can we detect
+along the line of sight?
