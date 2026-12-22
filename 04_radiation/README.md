@@ -1,12 +1,27 @@
-# Radiation and Quantum Physics
+# Stellar colour and the cosmic microwave background
 
-## Planned experiments
+Look at [Betelgeuse and Rigel in Orion](https://science.nasa.gov/universe/stories/quick-reads/discovering-the-universe-through-the-constellation-orion/).
+One looks reddish and the other blue-white. Neither blackbody model
+peaks in visible light. How can we explain their colours?
 
-Both scripts are planned. This folder does not yet contain runnable examples.
+Use the same four approximate stellar effective temperatures in both
+experiments. Compare Betelgeuse (3,500 K), the Sun (5,772 K), Sirius A
+(9,940 K) and Rigel (12,100 K). The right panel of each figure takes
+the same physics to the **cosmic microwave background (CMB) at 2.725 K**.
+The 3 K example from appendix A9.2 is a rounded reference.
 
-- `blackbody_spectrum.py` will plot the radiation spectrum of a blackbody at different temperatures using Planck's law.
-- `wien_law.py` will show how the wavelength of peak emission changes with temperature according to Wien's displacement law.
+1. [Planck's law](01_blackbody_spectrum/README.md) shows where each
+   spectrum peaks and how much blue and red light it emits within the
+   shaded visible band, approximately 400–700 nm.
+2. [Wien’s displacement law](02_wien_law/README.md) predicts the peak
+   from temperature. Match the points to the Planck curves and explain
+   why the Sun looks white even though its model peaks near 502 nm.
 
-## Connection to the book
+Start with §2.2.3, *Color, temperatura y luminosidad*, figures 15–16
+(printed pages 48–50, PDF pages 47–49). Section 4.5 connects surface
+temperature to stellar evolution. Appendix A9.2, *Radiación térmica*
+(printed pages 328–330, PDF pages 320–322), gives the blackbody examples
+in figure 109 and the CMB comparison.
 
-See section A9.2, *Radiación térmica*, in the technical appendix. Figure 109 compares blackbody spectra at 3,000, 4,000 and 5,000 K. Chapters 2 and 4 provide context on stellar spectra and surface temperatures.
+Both experiments use Python 3, NumPy and Matplotlib. The
+[laboratory index](../README.md) lists installation steps and commands.

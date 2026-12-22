@@ -13,6 +13,8 @@ from unittest.mock import patch
 
 import matplotlib
 import numpy as np
+from scipy.constants import sigma
+from scipy.integrate import trapezoid
 from scipy.optimize import brentq
 
 matplotlib.use("Agg")
@@ -24,6 +26,8 @@ parallax = import_module("02_distance_measurement.01_stellar_parallax.stellar_pa
 orbit = import_module("03_newtonian_mechanics.01_two_body_problem.two_body_problem")
 hubble = import_module("03_cosmology.01_hubble_law.hubble_law")
 lcdm = import_module("03_cosmology.02_lcdm_expansion.lcdm_expansion")
+planck = import_module("04_radiation.01_blackbody_spectrum.blackbody_spectrum")
+wien = import_module("04_radiation.02_wien_law.wien_law")
 
 
 class LabTest(unittest.TestCase):
@@ -40,6 +44,8 @@ class LabTest(unittest.TestCase):
             (orbit, "Impact time (s): 333.54"),
             (hubble, "Estimated H0:         69.56"),
             (lcdm, "E(a=1):              1.0000000000"),
+            (planck, "Betelgeuse · 3,500 K  0.8279 µm"),
+            (wien, "CMB · 2.725 K  1.063403 mm"),
         ]:
             with self.subTest(script=module.__name__), patch.object(plt, "show") as show:
                 with redirect_stdout(io.StringIO()) as output:
@@ -226,8 +232,131 @@ class LabTest(unittest.TestCase):
             with self.subTest(args=args), self.assertRaises(ValueError):
                 lcdm.expansion(*args)
 
+    def test_figure_109(self):
+        # Figure 109 remains reproducible independently of the stellar defaults.
+        wavelength, curves = planck.spectra((3000, 4000, 5000), 0.05, 3.0, 29501)
+        self.check_finite(wavelength, curves)
+        self.assertTrue(np.all(curves > 0))
+        self.assertTrue(np.all(np.diff(curves, axis=0) > 0))
+        peaks = [planck.sampled_peak(wavelength, curve) for curve in curves]
+        # Read the positions in µm and heights in kW m^-2 sr^-1 nm^-1.
+        np.testing.assert_allclose(peaks, [(0.9659, 0.995249), (0.7244, 4.19397),
+                                           (0.5796, 12.7990)], rtol=3e-6)
+
+    def test_stellar_and_cmb_examples(self):
+        temperatures = (3500, 5772, 9940, 12100)
+        self.assertEqual(planck.temperatures_k, temperatures)
+        self.assertEqual(wien.hot_temperatures_k, temperatures)
+        self.assertEqual(planck.cold_temperatures_k, (2.725, 3.0))
+        self.assertEqual(wien.cold_temperatures_k, planck.cold_temperatures_k)
+        self.assertEqual(planck.EXAMPLES, wien.EXAMPLES)
+        wavelength, curves = planck.spectra(temperatures, planck.min_um,
+                                            planck.max_um, planck.n_points)
+        self.check_finite(wavelength, curves)
+        self.assertTrue(np.all(curves > 0))
+        self.assertTrue(np.all(np.diff(curves, axis=0) > 0))
+        peaks = [planck.sampled_peak(wavelength, curve) for curve in curves]
+        np.testing.assert_allclose(peaks, [(0.8279, 2.15113), (0.5020, 26.2396),
+                                           (0.2915, 397.427), (0.2395, 1062.31)], rtol=3e-6)
+        np.testing.assert_allclose(wien.peak_wavelength_m(temperatures) * 1e6,
+                                   [0.827935, 0.502039, 0.291526, 0.239485], atol=5e-7, rtol=0)
+        cold_um, cold_curves = planck.cold_spectra()
+        cmb_um, _ = planck.sampled_peak(cold_um, cold_curves[0])
+        self.assertAlmostEqual(cmb_um / 1000, 1.0634, places=4)
+
+    def test_visible_light_comparison(self):
+        # The blue/red ratio in the guide compares the continuum at two wavelengths.
+        ratios = []
+        for temperature in planck.temperatures_k:
+            blue, red = planck.planck_lambda([450e-9, 650e-9], temperature)
+            ratios.append(blue/red)
+        np.testing.assert_allclose(ratios, [0.38, 1.12, 2.17, 2.52], atol=0.005, rtol=0)
+        self.assertTrue(np.all(np.diff(ratios) > 0))
+
+    def test_radiation_labels_and_visible_band(self):
+        for module, axis in [(planck, 0), (wien, 1)]:
+            with self.subTest(script=module.__name__), patch.object(plt, "show"):
+                with redirect_stdout(io.StringIO()) as output:
+                    module.main()
+                fig = plt.gcf()
+                stars, cold = fig.axes
+                for ax, labels in [(stars, ("Betelgeuse · 3,500 K", "Sun · 5,772 K",
+                                            "Sirius A · 9,940 K", "Rigel · 12,100 K",
+                                            "400–700 nm")),
+                                   (cold, ("CMB · 2.725 K", "Reference · 3 K"))]:
+                    text = [t.get_text() for t in ax.texts]
+                    text.extend(ax.get_legend_handles_labels()[1])
+                    for label in labels:
+                        self.assertTrue(any(label in item for item in text), label)
+                        if label.endswith(" K"):
+                            self.assertIn(label, output.getvalue())
+                self.assertIn("Cosmic microwave background", cold.get_title())
+                # Convert the shaded patch to data coordinates across Matplotlib versions.
+                band = stars.patches[0]
+                bounds = band.get_window_extent().transformed(stars.transData.inverted())
+                np.testing.assert_allclose(bounds.get_points()[:, axis], [0.40, 0.70])
+                self.assertFalse(cold.patches)
+                plt.close(fig)
+
+    def test_wien_and_planck_agree(self):
+        # The two measurements use grids with a factor of 1000 between them.
+        for temperatures, scale in [(wien.cold_temperatures_k, 1000),
+                                    (wien.hot_temperatures_k, 1),
+                                    ((3000, 4000, 5000), 1)]:
+            wavelength, curves = planck.spectra(temperatures, 0.05*scale, 3*scale, 29501)
+            self.check_finite(wavelength, curves)
+            for temperature, curve in zip(temperatures, curves):
+                with self.subTest(temperature=temperature):
+                    peak, _ = planck.sampled_peak(wavelength, curve)
+                    prediction = wien.peak_wavelength_m(temperature) * 1e6
+                    self.assertAlmostEqual(peak, prediction, delta=0.5 * (wavelength[1] - wavelength[0]))
+
+    def test_wien_examples(self):
+        temperatures = np.array([2.725, 3, 3000, 4000, 5000])
+        peaks = wien.peak_wavelength_m(temperatures)
+        self.check_finite(peaks)
+        np.testing.assert_allclose(peaks, [1.063403e-3, 0.965924e-3, 0.965924e-6,
+                                           0.724443e-6, 0.579554e-6], rtol=1e-6)
+        np.testing.assert_allclose(peaks * temperatures, 2.897771955e-3, rtol=1e-10)
+
+    def test_integrated_blackbody_radiance(self):
+        # Integrate over wavelength and the outward hemisphere. The result
+        # should agree with the Stefan–Boltzmann law, including the factor π.
+        wavelength_m = np.geomspace(1e-8, 1, 100001)
+        for temperature in (2.725, 3, 3000, 4000, 5000, *planck.temperatures_k):
+            with self.subTest(temperature=temperature), np.errstate(all="raise"):
+                radiance = planck.planck_lambda(wavelength_m, temperature)
+                self.check_finite(radiance)
+                self.assertTrue(np.all(radiance >= 0))
+                # Multiplying the faintest tail by the grid spacing can
+                # round a contribution to zero. Still reject overflow and NaN.
+                with np.errstate(under="ignore"):
+                    flux = np.pi * trapezoid(radiance, wavelength_m)
+                np.testing.assert_allclose(flux, sigma * temperature**4, rtol=1e-7)
+
+    def test_planck_peak_outside_interval(self):
+        for start, end in [(0.1, 0.4), (1.1, 3.0)]:
+            x, curves = planck.spectra((3000,), start, end, 100)
+            self.assertIsNone(planck.sampled_peak(x, curves[0]))
+
+    def test_invalid_radiation_parameters(self):
+        for value in (0, -1, np.inf, np.nan):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    planck.planck_lambda([1e-6, value], 3000)
+                with self.assertRaises(ValueError):
+                    planck.planck_lambda(1e-6, value)
+                with self.assertRaises(ValueError):
+                    wien.peak_wavelength_m([3, value])
+        for args in [((), 1, 2, 10), ((3000,), 0, 3, 10), ((3000,), 3, 1, 10),
+                     ((3000,), 1, np.inf, 10), ((3000,), 1, 2, 2), ((3000,), 1, 2, 5.5)]:
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                planck.spectra(*args)
+        with self.assertRaises(ValueError):
+            wien.plot_wien((), (3000,))
+
     def test_optional_save_location(self):
-        for module in (lcdm, hubble):
+        for module in (lcdm, hubble, planck, wien):
             with TemporaryDirectory() as tmp, patch.object(plt, "show"), redirect_stdout(io.StringIO()):
                 path = Path(tmp) / Path(module.__file__).name
                 with patch.object(module, "__file__", str(path)), patch.object(module, "save_figure", True):

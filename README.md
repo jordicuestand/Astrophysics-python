@@ -1,6 +1,6 @@
 # Astrophysics-python
 
-Four Python experiments accompany *Astrofísica – La física del origen,
+Six Python experiments accompany *Astrofísica – La física del origen,
 evolución y destino del Universo*. Each guide includes the initial settings,
 a figure, questions to explore and the limits of the model.
 
@@ -8,7 +8,8 @@ a figure, questions to explore and the limits of the model.
 
 Page numbers refer to the printed page and the page counted from the
 start of the complete v6 PDF. The cosmology directory keeps its original
-prefix `03` and corresponds to Chapter 8.
+prefix `03` and corresponds to Chapter 8. The [radiation experiments](04_radiation/README.md)
+connect Chapters 2 and 4 to the technical appendix.
 
 | Chapter and guide | Printed pages | PDF pages | First run and reference figure |
 |---|---|---|---|
@@ -16,6 +17,8 @@ prefix `03` and corresponds to Chapter 8.
 | 3 · [Two-body problem](03_newtonian_mechanics/01_two_body_problem/README.md) | 85–91, 96–105 | 83–89, 94–103 | Starting at 100 km with 90% of circular speed, the spacecraft [hits Earth](03_newtonian_mechanics/01_two_body_problem/images/01_Custom_Earth_rocket.png) after 333.54 s. |
 | 8 · [Hubble’s law](03_cosmology/01_hubble_law/README.md) | 230–238 | 225–233 | The [fit to 50 galaxies](03_cosmology/01_hubble_law/images/hubble_law_example.png) gives 69.56 km/s/Mpc with seed 42. |
 | 8 · [H(a) in a flat ΛCDM universe](03_cosmology/02_lcdm_expansion/README.MD) | 249–250 | 244–245 | [H(a) and the density fractions](03_cosmology/02_lcdm_expansion/images/lcdm_expansion_example.png) give H(1) = 70 km/s/Mpc and matter–dark-energy equality at a ≈ 0.754. |
+| 2, A9.2 · [Planck spectra and stellar colour](04_radiation/01_blackbody_spectrum/README.md) | 48–50, 328–330 | 47–49, 320–322 | Compare [blackbody models](04_radiation/01_blackbody_spectrum/images/blackbody_spectrum_example.png) for Betelgeuse, the Sun, Sirius A and Rigel across the visible band (400–700 nm). |
+| 2, A9.2 · [Wien’s displacement law](04_radiation/02_wien_law/README.md) | 48–50, 329–330 | 47–49, 321–322 | Check the [four stellar peaks](04_radiation/02_wien_law/images/wien_law_example.png) and the peak at 1.0634 mm for the cosmic microwave background (CMB) at 2.725 K. |
 
 ## Set up Python
 
@@ -45,7 +48,7 @@ Install the [dependencies](requirements.txt) in the active environment.
 python -m pip install -r requirements.txt
 ```
 
-All four scripts use NumPy and Matplotlib. Only the orbital calculation
+All six scripts use NumPy and Matplotlib. Only the orbital calculation
 requires SciPy. A tested combination is Python 3.10.12, NumPy 1.24.2,
 Matplotlib 3.5.1 and SciPy 1.8.0. The dependency list allows other
 compatible versions. No astronomical data downloads are needed.
@@ -59,11 +62,13 @@ python 02_distance_measurement/01_stellar_parallax/stellar_parallax.py
 python 03_newtonian_mechanics/01_two_body_problem/two_body_problem.py
 python 03_cosmology/01_hubble_law/hubble_law.py
 python 03_cosmology/02_lcdm_expansion/lcdm_expansion.py
+python 04_radiation/01_blackbody_spectrum/blackbody_spectrum.py
+python 04_radiation/02_wien_law/wien_law.py
 ```
 
 Each script prints numerical results and opens a figure. Change parameters
-near the top of the script, save it and run again. The cosmology guides
-explain how to save a PNG automatically in the experiment's `output/`
+near the top of the script, save it and run again. The cosmology and radiation
+guides explain how to save a PNG automatically in the experiment's `output/`
 folder. The reference images are in `images/`.
 
 For a desktop check, run each command with an interactive Matplotlib
@@ -88,5 +93,4 @@ settings after experimenting to reproduce the reference results.
 
 ## Planned experiments
 
-- [Blackbody spectrum and Wien's displacement law](04_radiation/README.md)
 - Radial velocity of a star orbiting a common centre of mass with an exoplanet
